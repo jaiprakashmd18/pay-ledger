@@ -1,8 +1,8 @@
 import {createClient} from '@supabase/supabase-js'
 
 const $=id=>document.getElementById(id);
-const names=['month','editor','payment','memo','shop','amt','bank','day','cat','remove','warn','guide','filter','list','templates'];
-const [month,editor,payment,memo,shop,amt,bank,day,cat,remove,warn,guide,filter,list,templates]=names.map($);
+const names=['month','editor','payment','memo','shop','amt','bank','day','cat','remove','warn','guide','filter','list'];
+const [month,editor,payment,memo,shop,amt,bank,day,cat,remove,warn,guide,filter,list]=names.map($);
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tbilisi'}).format(new Date()),start='2026-12-18',money=n=>'₾'+(n/100).toFixed(2);
 let db,active,manual,test,revision,busy=false;
 const main=document.querySelector('main'),loading=$('loading');
@@ -136,7 +136,6 @@ $('ai').onclick=async()=>{
  finally{$('ai').disabled=false}
 }
 month.min=start.slice(0,7);day.min=start;month.value=today().slice(0,7);
-for(let j=0;j<35;j++)$('waves').innerHTML+='<path d="M0 '+(240+j*3)+' C150 '+(210-j*6)+' 245 '+(-155+j*14)+' 480 '+(96-j*4)+'" fill="none" stroke="#c4beff" opacity=".46"/>';
 const seeds={Groceries:'carrefour spar nikora goodwill fresco vegetables milk eggs bread groceries fruit meat',Dining:'wolt glovo restaurant cafe coffee pizza lunch burger dinner mcdonalds',Transport:'bolt taxi metro bus transport petrol fuel',Shopping:'zara clothing shoes temu mall',Health:'psp aversi pharmacy medicine',Bills:'magticom silknet internet rent utilities',Education:'seu tuition university books',Other:''};
 for(let c in seeds)cat.add(new Option(c,c));
 function suggest(s,n){
@@ -150,7 +149,7 @@ function cents(v){v=v.trim().replace(',','.');return /^\d{1,8}(\.\d{1,2})?$/.tes
 function render(){
 let all=db.items.filter(x=>x.d.startsWith(month.value)),sum=r=>r.reduce((a,x)=>a+x.a,0),total=sum(all),limit=db.limits[month.value];
 $('total').textContent=money(total);$('limits').textContent=limit?money(Math.abs(limit-total))+(total>limit?' over budget':' left of '+money(limit)):all.length+' purchases';
-$('banks').innerHTML=['BOG','TBC'].map((b,i)=>{let value=sum(all.filter(x=>x.b===b));return '<article><small>'+(i?'TBC Bank':'Bank of Georgia')+'</small><br><b>'+money(value)+'</b><progress style="--color:'+(i?'#10a7da':'#ff773a')+'" max="'+(total||1)+'" value="'+value+'"></progress></article>'}).join('');
+$('banks').innerHTML=['BOG','TBC'].map((b,i)=>{let value=sum(all.filter(x=>x.b===b)),color=i?'#078cb8':'#e96e33';return '<article style="--color:'+color+'"><div class="bank-name"><span class="dot"></span>'+(i?'TBC Bank':'Bank of Georgia')+'</div><div class="bank-value">'+money(value)+'</div><progress aria-label="'+b+' share of spending" max="'+(total||1)+'" value="'+value+'"></progress></article>'}).join('');
 list.replaceChildren();let rows=all.filter(x=>filter.selectedIndex===0||filter.value===x.b||filter.selectedIndex===3&&!x.n).sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id);
 for(let x of rows){let btn=document.createElement('button');btn.className='entry';btn.innerHTML='<em></em><span></span><div></div>';btn.firstChild.textContent=x.b;btn.firstChild.style.background=x.b==='BOG'?'#ffeadb':'#dff5ff';let span=btn.children[1];span.textContent=x.s;for(let t of [x.d+' · '+x.c,x.n||'Add note']){let sub=document.createElement('small');sub.textContent=t;span.append(sub)}btn.lastChild.textContent=money(x.a);btn.onclick=()=>edit(x);list.append(btn)}
 if(!rows.length)list.innerHTML='<div id=empty><h2>'+(all.length?'No matching purchases':'No purchases yet')+'</h2><small>'+(all.length?'Try another filter.':'Set up Apple Pay or add a purchase above.')+'</small></div>';
@@ -175,6 +174,9 @@ function chooseBank(b){
  const link=location.origin+location.pathname+'#'+b+'/'
  $('prefix').textContent=$('previewPrefix').textContent=link
  $('copied').textContent=''
+ $('promptStatus').textContent=''
+ $('aiPrompt').textContent='Create a shortcut that accepts an Apple Pay transaction as input, extracts its amount and opens the URL https://pay-ledger-rosy.vercel.app/#'+b+'/ followed by the transaction amount.'
+ $('copyPrompt').textContent='Copy '+b+' prompt'
  $('copyLink').textContent='Copy '+b+' link'
  document.querySelectorAll('.chosen').forEach(el=>el.textContent=b)
  for(const name of ['BOG','TBC']){
@@ -185,6 +187,7 @@ function chooseBank(b){
  }
 }
 chooseBank('BOG')
+$('copyPrompt').onclick=async()=>{const value=$('aiPrompt').textContent;try{await navigator.clipboard.writeText(value);$('promptStatus').textContent='Copied. Paste into Describe a shortcut.'}catch{prompt('Copy this prompt',value)}}
 $('copyLink').onclick=async()=>{
  const link=$('prefix').textContent
  try{await navigator.clipboard.writeText(link);$('copied').textContent='Copied. Open Shortcuts.'}
