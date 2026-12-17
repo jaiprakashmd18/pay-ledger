@@ -6,10 +6,17 @@
 <strong><i>₾</i> Tap Ledger</strong>
 <h1 style="margin:22px 0 6px">Your private ledger</h1>
 <p>Track your BOG and TBC spending in GEL.</p>
-<label>Email<input id="email" type=email required autocomplete=username></label>
-<label>Password<input id="password" type=password required minlength=8 autocomplete=current-password></label>
+<label>Email<input id="email" type=email autocapitalize=none spellcheck=false required autocomplete=username></label>
+<label>Password<input id="password" type=password required autocomplete=current-password></label>
 <button class=primary id=enter>Sign in</button> <button id=join>Create account</button>
+<div style="margin-top:14px"><button type=button id=forgot>Forgot password?</button> <button type=button id=resend>Resend verification</button></div>
 <p id=notice role=status style="margin-top:14px"></p></form>
+<form id="reset" hidden style="max-width:420px;width:92%;margin:8vh auto;background:white;border-radius:24px;padding:26px">
+<strong><i>₾</i> Tap Ledger</strong><h2 style="margin-top:20px">Set a new password</h2>
+<label>New password<input type=password id=newPass minlength=8 required autocomplete=new-password></label>
+<label>Confirm password<input type=password id=confirmPass minlength=8 required autocomplete=new-password></label>
+<button class=primary>Save password</button> <button type=button id=cancelReset>Cancel</button>
+<p role=status id=resetStatus></p></form>
 <main hidden><header><strong><i>₾</i> Tap Ledger</strong><button id="action0">Apple Pay setup</button></header><section style="margin:-15px 0 20px"><small style="overflow-wrap:anywhere" id="account"></small><button id=logout>Sign out</button></section>
 <section><h1>Spending</h1><input aria-label="Month" type=month id=month value=2027-02 style="width:165px"></section>
 <aside><svg viewBox="0 0 460 210" preserveAspectRatio="none" id=waves></svg><div>Monthly total · GEL</div><div id=total></div><div id=limits></div><div><button id="action1">＋ Add purchase</button> <button id="action2">Set budget</button></div></aside>

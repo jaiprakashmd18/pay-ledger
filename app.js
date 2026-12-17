@@ -48,27 +48,76 @@ async function startSession(){
  const r=await fetch('/api/config',{cache:'no-store'})
  if(!r.ok)throw Error()
  const config=await r.json()
- client=createClient(config.url,config.key,{auth:{flowType:'pkce'}})
+ client=createClient(config.url,config.key,{auth:{flowType:'pkce',detectSessionInUrl:false}})
  $('ai').hidden=!config.ai
  client.auth.onAuthStateChange((event,session)=>{
   if(user&&session?.user.id!==user.id){main.hidden=true;location.replace('/')}
  })
+ const params=new URLSearchParams(location.search)
+ const code=params.get('code')
+ if(code||params.has('error')||location.hash.startsWith('#error=')){
+  history.replaceState(null,'',location.pathname)
+  const result=code?await client.auth.exchangeCodeForSession(code,{flowId:params.get('sb_flow_id')||undefined}):null
+  if(!result||result.error||!result.data.session){
+   loading.hidden=true;login.hidden=false
+   notice.textContent='This link could not be used. If you verified your email, sign in. For password recovery, request a fresh link and open it in the same browser.'
+   return
+  }
+  if(result.data.redirectType==='recovery'){
+   loading.hidden=true;$('reset').hidden=false
+   recoveryUser=result.data.user.id
+   return
+  }
+ }
  const {data:{session}}=await client.auth.getSession()
  if(!session){loading.hidden=true;login.hidden=false;return}
  user=session.user
  await init()
 }
+let recoveryUser
+$('cancelReset').onclick=logout
+$('reset').onsubmit=async e=>{
+ e.preventDefault()
+ const status=$('resetStatus'),pass=$('newPass').value
+ if(pass!==$('confirmPass').value){status.textContent='Passwords do not match.';return}
+ $('reset').inert=true
+ try{
+  const current=await client.auth.getUser()
+  if(!recoveryUser||current.data.user?.id!==recoveryUser)throw Error('Session changed. Request a new reset link.')
+  const {error}=await client.auth.updateUser({password:pass})
+  if(error)throw error
+  $('reset').reset();$('reset').hidden=true
+  await client.auth.signOut({scope:'local'})
+  login.hidden=false;notice.textContent='Password saved. Sign in with your new password.'
+ }catch(err){status.textContent=err.message}
+ finally{$('reset').inert=false}
+}
+async function emailLink(recover){
+ const email=$('email').value.trim().toLowerCase()
+ if(!$('email').reportValidity())return
+ login.inert=true;notice.textContent='Requesting link…'
+ try{
+  const url=location.origin+'/'
+  const {error}=recover?await client.auth.resetPasswordForEmail(email,{redirectTo:url}):await client.auth.resend({type:'signup',email,options:{emailRedirectTo:url}})
+  if(error)throw error
+  notice.textContent='If eligible, you’ll receive an email. Open the newest link in this same browser on this device.'
+ }catch(err){notice.textContent=err.status===429?'Too many emails requested. Wait before trying again.':err.message}
+ finally{login.inert=false}
+}
+$('forgot').onclick=()=>emailLink(true)
+$('resend').onclick=()=>emailLink(false)
 login.onsubmit=async e=>{
  e.preventDefault()
  const signup=e.submitter===$('join')
- const values={email:$('email').value.trim(),password:$('password').value}
+ const values={email:$('email').value.trim().toLowerCase(),password:$('password').value}
+ if(signup&&values.password.length<8){notice.textContent='Use at least 8 characters for a new account.';return}
  login.inert=true;notice.textContent='Please wait…'
  try{
  const {data,error}=signup?await client.auth.signUp({...values,options:{emailRedirectTo:location.origin+'/'}}):await client.auth.signInWithPassword(values)
  if(error)throw error
  if(!data.session){notice.textContent='Check your email to confirm your account, then sign in.';return}
  login.hidden=true;location.reload()
- }catch(err){notice.textContent=err.message||'Sign-in failed.'}
+ }catch(err){notice.textContent=err.code==='invalid_credentials'?'Email or password did not match. Check the email you registered with or use Forgot password?':err.message||'Sign-in failed.'}
  finally{login.inert=false;$('password').value=''}
 }
 $('logout').onclick=logout
