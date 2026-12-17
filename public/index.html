@@ -18,7 +18,7 @@
 <button class=primary>Save password</button> <button type=button id=cancelReset>Cancel</button>
 <p role=status id=resetStatus></p></form>
 <main hidden><header><strong><i>₾</i> Tap Ledger</strong><button id="action0">Apple Pay setup</button></header><section style="margin:-15px 0 20px"><small style="overflow-wrap:anywhere" id="account"></small><button id=logout>Sign out</button></section>
-<section><h1>Spending</h1><input aria-label="Month" type=month id=month value=2027-02 style="width:165px"></section>
+<section><h1>Spending</h1><input aria-label="Month" type=month id=month style="width:165px"></section>
 <aside><svg viewBox="0 0 460 210" preserveAspectRatio="none" id=waves></svg><div>Monthly total · GEL</div><div id=total></div><div id=limits></div><div><button id="action1">＋ Add purchase</button> <button id="action2">Set budget</button></div></aside>
 <div id=banks></div>
 <article><div class=row><h2>Purchases</h2><select aria-label="Filter purchases" id=filter><option>All cards</option><option>BOG</option><option>TBC</option><option>Needs a note</option></select></div><div id=list></div><div id=split></div></article>
@@ -31,12 +31,12 @@
 <button type=button id=ai hidden>Ask Gemini</button> <small>Suggestions learn from your saved purchases. Adjust the category anytime.</small><br><br>
 <section><button id=remove type=button>Delete</button><button class=primary>Save purchase</button></section></form></dialog>
 <dialog id=guide><section><h2>Connect Apple Pay</h2><button id="action5">Close</button></section>
-<p>Open this site in Safari and sign in first. Use your own account for every tap. Tracking starts 1 February 2027, Tbilisi time.</p>
+<p>Open this site in Safari and sign in first. Use your own account for every tap. Tracking is active. Purchase dates use Tbilisi time.</p>
 <ol><li>In Shortcuts, choose Automation, then + and Transaction. Select the BOG card only, keep all merchants and categories, and choose Run Immediately. Create a blank automation.</li>
 <li>Add <b>Get Numbers from Input</b>. Tap the input variable, choose Shortcut Input and select its Amount property. Use a single GEL amount without grouping. Only use this for GEL purchases.</li>
 <li>Add <b>URL Encode</b>. Set its input to Shortcut Input and select Merchant. If unavailable, use the word Purchase.</li>
 <li>Add a <b>URL</b> action. Copy the template for your bank. Replace AMOUNT with the Numbers result and SHOP with the URL Encoded Text variable. Insert both as magic variables, keeping the slashes.</li></ol>
 <div id=templates></div><p>Add <b>Open URLs</b> and save. Repeat for TBC. If your phone asks, unlock it. Confirm the purchase to save it to your signed-in account. Add your note or close to finish later.</p>
-<details><summary>Test before February</summary>Use the button below for a temporary example. It won't enter your totals. For an end-to-end test, open the template with 12.50 and Test in place of the variables using Shortcuts. Before February, the entry opens in test mode.<br><button id="action6">Try sample tap</button></details>
+<details><summary>Try a sample purchase</summary>Use the button below for a temporary example. It won't enter your totals. Real Shortcut taps open a purchase for you to review and save.<br><button id="action6">Try sample tap</button></details>
 <details><summary>Privacy and limits</summary>Only amount, merchant and bank label belong in the URL fragment. They may appear in device history. Never include card numbers. The app cannot verify currency, approval or refunds. Check against bank statements. If Safari fails to open or login loses the fragment, add the purchase manually. Ledger entries are stored in your signed-in account. Browser history and exported files are separate.</details></dialog>
 <script src="/app.js" defer></script></html>
