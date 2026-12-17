@@ -1,7 +1,7 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Tap Ledger · GEL</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f6fa;color:#181b32;font:16px/1.5 system-ui}main{width:min(930px,92%);margin:auto;padding-bottom:50px}header,section,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}header{padding:25px 0 35px}strong{font-size:20px;letter-spacing:-.7px}i{display:inline-block;background:#5439ed;color:white;padding:3px 10px;border-radius:11px;margin-right:6px;font-style:normal}button,select,input,textarea{font:inherit;border:1px solid #dcdfea;border-radius:12px;padding:11px;background:white;color:inherit;max-width:100%}button,select{cursor:pointer;font-weight:600;font-size:14px}select{appearance:none;padding-right:30px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1L6 6L11 1' fill='none' stroke='%23252b48' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center}button:hover{filter:brightness(.94)}.primary{background:#513be4;color:white;border-color:transparent}h1,h2,p{margin:0}h1{font-size:clamp(25px,5vw,35px);letter-spacing:-1px}h2{font-size:20px}small,label,footer{color:#60647b;font-size:14px}article,aside,dialog{border-radius:22px;background:white;border:1px solid #e4e6ef;padding:22px}aside{position:relative;overflow:hidden;background:linear-gradient(115deg,#171746,#4931ba);color:white;margin:18px 0;border:none;padding:27px}svg{position:absolute;right:-5%;top:0;height:100%;width:65%;pointer-events:none}aside div{position:relative}#total{font-size:44px;letter-spacing:-2px;font-weight:650}aside button{background:#e1ffa7;border:0;color:#172329;margin-top:20px}#banks{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px}b{font-size:21px}progress{display:block;width:100%;height:8px;border:none;border-radius:8px;overflow:hidden;background:#eceefa;margin-top:14px}progress::-webkit-progress-bar{background:#eceefa}progress::-webkit-progress-value{background:var(--color)}progress::-moz-progress-bar{background:var(--color)}.entry{display:flex;align-items:center;text-align:left;width:100%;gap:12px;border:0;border-top:1px solid #eee;border-radius:0;padding:17px 0;font-size:16px}.entry span{flex:1;overflow-wrap:anywhere}.entry small{display:block;font-weight:400}.entry em{font-style:normal;font-size:12px;color:#203052;padding:10px 6px;border-radius:10px}#list{margin-top:18px}#empty{text-align:center;padding:32px 0}footer{margin-top:20px}dialog{width:min(94%,470px);color:inherit;max-height:92dvh}dialog::backdrop{background:#10103380}label{display:block;margin:11px 0;flex:1}label input,label select,textarea{display:block;font-size:16px;width:100%;margin-top:4px;color:#161a32;min-width:0}#warn{color:#923809;font-size:14px}#guide li{margin-bottom:14px}code{overflow-wrap:anywhere;font-size:14px}#remove{color:#ad2934}#limits{margin:15px 0}#split{font-size:14px;line-height:2}#split span{display:inline-block;margin-right:18px}details{margin-top:16px}summary{cursor:pointer} @media(max-width:560px){article,aside{padding:16px}header{padding:18px 0 24px}#banks{gap:8px}.row{flex-wrap:wrap}strong{font-size:18px}button{padding:10px}#total{font-size:38px}svg{width:54%}label{min-width:120px}footer.row{display:block}footer button{margin-top:12px}}
-[hidden]{display:none!important}</style>
+[hidden]{display:none!important}#guide .banks{display:flex;gap:8px;margin:12px 0}#guide .banks button{flex:1}#guide .step{padding:14px 0;border-top:1px solid #e4e6ef}#guide .step strong{font-size:17px;letter-spacing:0}#guide .step p{margin-top:6px}#guide code{display:block;padding:10px;background:#f0efff;border-radius:10px;margin:9px 0}#guide summary{font-weight:600}#guide .hint{color:#5040bc;font-size:14px}#guide{max-width:500px}#guide section{position:sticky;top:-16px;background:white;padding:8px 0}</style>
 <div id="loading" style="text-align:center;padding:40px">Opening your private ledger…</div><form id="login" hidden style="max-width:420px;width:92%;margin:8vh auto;background:white;border-radius:24px;padding:26px">
 <strong><i>₾</i> Tap Ledger</strong>
 <h1 style="margin:22px 0 6px">Your private ledger</h1>
@@ -10,7 +10,7 @@
 <label>Password<input id="password" type=password required autocomplete=current-password></label>
 <button class=primary id=enter>Sign in</button> <button id=join>Create account</button>
 <div style="margin-top:14px"><button type=button id=forgot>Forgot password?</button> <button type=button id=resend>Resend verification</button></div>
-<p id=notice role=status style="margin-top:14px"></p></form>
+<p><button type=button id=openSetup>Apple Pay setup</button></p><p id=notice role=status style="margin-top:14px"></p></form>
 <form id="reset" hidden style="max-width:420px;width:92%;margin:8vh auto;background:white;border-radius:24px;padding:26px">
 <strong><i>₾</i> Tap Ledger</strong><h2 style="margin-top:20px">Set a new password</h2>
 <label>New password<input type=password id=newPass minlength=8 required autocomplete=new-password></label>
@@ -25,18 +25,28 @@
 <footer class=row><span id="sync">Private account</span><button id="action3">Export all CSV</button></footer></main>
 <dialog id=editor><form id=payment><div class=row><h2>What did you buy?</h2><button type=button id="action4">Close</button></div><p id=warn></p>
 <label>Note<textarea id=memo rows=2 maxlength=300 placeholder="Milk, eggs and bread"></textarea></label>
-<label>Merchant<input id=shop required maxlength=100 placeholder="Carrefour" pattern=".*\S.*"></label>
+<label>Merchant (optional)<input id=shop maxlength=100 placeholder="Carrefour" pattern=".*\S.*"></label>
 <div class=row><label>Amount in GEL<input required id=amt inputmode=decimal placeholder="0.00"></label><label>Card<select id=bank><option>BOG</option><option>TBC</option></select></label></div>
 <div class=row><label>Date<input type=date required id=day></label><label>Category<select id=cat></select></label></div>
 <button type=button id=ai hidden>Ask Gemini</button> <small>Suggestions learn from your saved purchases. Adjust the category anytime.</small><br><br>
 <section><button id=remove type=button>Delete</button><button class=primary>Save purchase</button></section></form></dialog>
 <dialog id=guide><section><h2>Connect Apple Pay</h2><button id="action5">Close</button></section>
-<p>Open this site in Safari and sign in first. Use your own account for every tap. Tracking is active. Purchase dates use Tbilisi time.</p>
-<ol><li>In Shortcuts, choose Automation, then + and Transaction. Select the BOG card only, keep all merchants and categories, and choose Run Immediately. Create a blank automation.</li>
-<li>Add <b>Get Numbers from Input</b>. Tap the input variable, choose Shortcut Input and select its Amount property. Use a single GEL amount without grouping. Only use this for GEL purchases.</li>
-<li>Add <b>URL Encode</b>. Set its input to Shortcut Input and select Merchant. If unavailable, use the word Purchase.</li>
-<li>Add a <b>URL</b> action. Copy the template for your bank. Replace AMOUNT with the Numbers result and SHOP with the URL Encoded Text variable. Insert both as magic variables, keeping the slashes.</li></ol>
-<div id=templates></div><p>Add <b>Open URLs</b> and save. Repeat for TBC. If your phone asks, unlock it. Confirm the purchase to save it to your signed-in account. Add your note or close to finish later.</p>
-<details><summary>Try a sample purchase</summary>Use the button below for a temporary example. It won't enter your totals. Real Shortcut taps open a purchase for you to review and save.<br><button id="action6">Try sample tap</button></details>
+<p>Set up one card at a time. After a tap, review the purchase, add a note and tap <b>Save purchase</b>.</p>
+<div class=step><strong>1. Choose your card</strong>
+<div class=banks><button id=chooseBOG>BOG</button><button id=chooseTBC>TBC</button></div>
+<code id=prefix></code><button class=primary id=copyLink>Copy link</button> <span id=copied role=status class=hint></span></div>
+<div class=step><strong>2. Open Shortcuts on your iPhone</strong>
+<p>Tap <b>Automation → + → Transaction</b>. Select only your <b class=chosen></b> card. Leave all merchants and categories selected.</p>
+<p>Choose <b>Run Immediately</b>, tap <b>Next</b>, then choose <b>New Blank Automation</b> or <b>Create New Shortcut</b>.</p></div>
+<div class=step><strong>3. Paste the link and add the amount</strong>
+<p>Search for the <b>URL</b> action and paste your link. Tap just after the last slash.</p>
+<p>Pick <b>Shortcut Input</b> from the variable bar above the keyboard. Tap the inserted variable and choose <b>Amount</b>.</p>
+<code><span id=previewPrefix></span><mark>Amount</mark></code>
+<p class=hint>Amount should be a variable. Don’t type the word. If you can’t find it, leave the link as copied and enter the amount after each tap.</p></div>
+<div class=step><strong>4. Open and save</strong>
+<p>Add the <b>Open URLs</b> action below URL. Use the result of the first action. Tap <b>Done</b> or the checkmark. Repeat for your other card.</p>
+<p>Sign in to Pay Ledger in your default browser. Use GEL purchases only. Check the amount and enter the store name if you want to track it.</p></div>
+<details><summary>Also fill in the merchant</summary>After the Amount variable, type a slash and insert another Shortcut Input variable. Choose Merchant. Existing shortcuts using a URL-encoded merchant still work.</details>
+<details open><summary>Test without paying</summary><p>Preview a ₾12.50 purchase. This only tests the form. No purchase is saved.</p><button id="action6">Try sample tap</button></details>
 <details><summary>Privacy and limits</summary>Only amount, merchant and bank label belong in the URL fragment. They may appear in device history. Never include card numbers. The app cannot verify currency, approval or refunds. Check against bank statements. If Safari fails to open or login loses the fragment, add the purchase manually. Ledger entries are stored in your signed-in account. Browser history and exported files are separate.</details></dialog>
 <script src="/app.js" defer></script></html>
