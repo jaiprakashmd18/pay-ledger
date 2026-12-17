@@ -1,5 +1,14 @@
 # Tap Ledger
 
-Invite-only GEL spending tracker for Apple Pay. Open the deployed Site and use Apple Pay setup for per-card instructions. Each member signs in with their own account.
+Vercel frontend and functions with Supabase email authentication and private PostgreSQL ledgers. Each user gets one ledger. The existing ChatGPT Sites deployment remains separate. No prior records are automatically copied.
 
-Requires ChatGPT Sites authenticated dispatch and the DB binding. Never expose the Worker directly or trust client-supplied identity headers. Static hosting alone cannot run the account API. Run node test.mjs with Node 24 to exercise ownership and revision checks. Build with bash scripts/build.sh and node scripts/validate-artifact.mjs. The SQL migration is under drizzle/.
+## Provisioning
+
+1. Create a dedicated Supabase project. Apply supabase/migrations/202612180001_ledgers.sql once. Keep email confirmation enabled and set the Auth site URL and allowed redirect URLs to the actual deployment origins.
+2. In Vercel set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (sb_publishable_ prefix) for the intended environments. Never assign a privileged key. Optional GEMINI_API_KEY and GEMINI_MODEL enable manual merchant classification. The key stays on the server. Use a restricted key and set a quota before enabling.
+3. Build with npm ci and npm run build. The root vercel.json serves dist and api. Redeploy after changing configuration. Test two email accounts, sign out between them and verify that only each account’s own records appear.
+4. Open Apple Pay setup on the deployed domain and use the new templates for BOG and TBC. A Shortcut opens the confirmation form. Confirm to save. The app assumes GEL and does not verify whether a bank approved a purchase. Before February 2027 automatic taps use test mode.
+
+## Validation
+
+With Node 24 run npm test for isolated in-memory PostgreSQL policy tests and server configuration checks. These tests simulate Supabase auth.uid(). Real email delivery, hosted login and iPhone automations require configured services.

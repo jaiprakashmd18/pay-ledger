@@ -1,0 +1,149 @@
+import {createClient} from '@supabase/supabase-js'
+
+const $=id=>document.getElementById(id);
+const names=['month','editor','payment','memo','shop','amt','bank','day','cat','remove','warn','guide','filter','list','templates'];
+const [month,editor,payment,memo,shop,amt,bank,day,cat,remove,warn,guide,filter,list,templates]=names.map($);
+const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tbilisi'}).format(new Date()),start='2027-02-01',money=n=>'₾'+(n/100).toFixed(2);
+let db,active,manual,test,revision,busy=false;
+const main=document.querySelector('main'),loading=$('loading');
+let client,user
+const login=$('login'),notice=$('notice')
+async function read(){
+ const {data:{user:current},error}=await client.auth.getUser()
+ if(error||!current||current.id!==user.id)throw Error()
+ const query=()=>client.from('ledgers').select('contents,revision').eq('owner',user.id).maybeSingle()
+ let result=await query()
+ if(!result.data&&!result.error){
+  const created=await client.from('ledgers').insert({owner:user.id})
+  if(created.error&&created.error.code!=='23505')throw created.error
+  result=await query()
+ }
+ if(result.error||!result.data)throw Error()
+ return {data:result.data.contents,revision:result.data.revision,email:user.email}
+}
+function lock(){
+ document.querySelectorAll('dialog[open]').forEach(d=>d.close())
+ main.hidden=true;loading.hidden=false
+ loading.innerHTML='Unable to verify your ledger. Check your connection and sign in again.<br><a href="/">Reopen</a> <button id="exit">Sign out</button>'
+ $('exit').onclick=logout
+}
+async function logout(){
+ main.hidden=true
+ const {error}=await client.auth.signOut({scope:'local'})
+ if(error){lock();return}
+ location.replace('/')
+}
+async function persist(){
+ busy=true;main.inert=true;editor.inert=true;$('sync').textContent='Saving…'
+ try{
+ const next=crypto.randomUUID()
+ const result=await client.from('ledgers').update({revision:next,contents:db}).eq('owner',user.id).eq('revision',revision).select('revision').single()
+ if(result.error||result.data?.revision!==next)throw Error()
+ revision=next;$('sync').textContent='Saved to your private account'
+ return true
+ }catch{lock();alert('Changes could not be confirmed. Reopen and check your ledger before retrying.');return false}
+ finally{busy=false;main.inert=false;editor.inert=false}
+}
+async function startSession(){
+ const r=await fetch('/api/config',{cache:'no-store'})
+ if(!r.ok)throw Error()
+ const config=await r.json()
+ client=createClient(config.url,config.key,{auth:{flowType:'pkce'}})
+ $('ai').hidden=!config.ai
+ client.auth.onAuthStateChange((event,session)=>{
+  if(user&&session?.user.id!==user.id){main.hidden=true;location.replace('/')}
+ })
+ const {data:{session}}=await client.auth.getSession()
+ if(!session){loading.hidden=true;login.hidden=false;return}
+ user=session.user
+ await init()
+}
+login.onsubmit=async e=>{
+ e.preventDefault()
+ const signup=e.submitter===$('join')
+ const values={email:$('email').value.trim(),password:$('password').value}
+ login.inert=true;notice.textContent='Please wait…'
+ try{
+ const {data,error}=signup?await client.auth.signUp({...values,options:{emailRedirectTo:location.origin+'/'}}):await client.auth.signInWithPassword(values)
+ if(error)throw error
+ if(!data.session){notice.textContent='Check your email to confirm your account, then sign in.';return}
+ login.hidden=true;location.reload()
+ }catch(err){notice.textContent=err.message||'Sign-in failed.'}
+ finally{login.inert=false;$('password').value=''}
+}
+$('logout').onclick=logout
+$('ai').onclick=async()=>{
+ const merchant=shop.value.trim()
+ if(!merchant)return warn.textContent='Enter a merchant first.'
+ if(!confirm('Send only this merchant name to Google Gemini for a category suggestion?'))return
+ $('ai').disabled=true
+ try{
+ const {data:{session}}=await client.auth.getSession()
+ const res=await fetch('/api/category',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({merchant})})
+ if(!res.ok)throw Error()
+ const {category}=await res.json()
+ if(shop.value.trim()===merchant&&editor.open){cat.value=category;manual=true}
+ }catch{warn.textContent='Gemini is unavailable. You can still choose a category.'}
+ finally{$('ai').disabled=false}
+}
+month.value=today()<start?'2027-02':today().slice(0,7);
+for(let j=0;j<35;j++)$('waves').innerHTML+='<path d="M0 '+(240+j*3)+' C150 '+(210-j*6)+' 245 '+(-155+j*14)+' 480 '+(96-j*4)+'" fill="none" stroke="#c4beff" opacity=".46"/>';
+const seeds={Groceries:'carrefour spar nikora goodwill fresco vegetables milk eggs bread groceries fruit meat',Dining:'wolt glovo restaurant cafe coffee pizza lunch burger dinner mcdonalds',Transport:'bolt taxi metro bus transport petrol fuel',Shopping:'zara clothing shoes temu mall',Health:'psp aversi pharmacy medicine',Bills:'magticom silknet internet rent utilities',Education:'seu tuition university books',Other:''};
+for(let c in seeds)cat.add(new Option(c,c));
+function suggest(s,n){
+const tokenize=x=>new Set(x.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]);
+const a=tokenize(s+' '+n);let best=0,out='Other';
+function score(t,c,w){let b=tokenize(t),v=w*[...b].filter(k=>a.has(k)).length/Math.sqrt(b.size||1);if(v>best){best=v;out=c}}
+for(let c in seeds)score(seeds[c],c,1);
+for(let x of db.items)if(x.id!==active)score(x.s+' '+x.n,x.c,1.5);
+return out}
+function cents(v){v=v.trim().replace(',','.');return /^\d{1,8}(\.\d{1,2})?$/.test(v)?Math.round(Number(v)*100):0}
+function render(){
+let all=db.items.filter(x=>x.d.startsWith(month.value)),sum=r=>r.reduce((a,x)=>a+x.a,0),total=sum(all),limit=db.limits[month.value];
+$('total').textContent=money(total);$('limits').textContent=limit?money(Math.abs(limit-total))+(total>limit?' over budget':' left of '+money(limit)):all.length+' purchases';
+$('banks').innerHTML=['BOG','TBC'].map((b,i)=>{let value=sum(all.filter(x=>x.b===b));return '<article><small>'+(i?'TBC Bank':'Bank of Georgia')+'</small><br><b>'+money(value)+'</b><progress style="--color:'+(i?'#10a7da':'#ff773a')+'" max="'+(total||1)+'" value="'+value+'"></progress></article>'}).join('');
+list.replaceChildren();let rows=all.filter(x=>filter.selectedIndex===0||filter.value===x.b||filter.selectedIndex===3&&!x.n).sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id);
+for(let x of rows){let btn=document.createElement('button');btn.className='entry';btn.innerHTML='<em></em><span></span><div></div>';btn.firstChild.textContent=x.b;btn.firstChild.style.background=x.b==='BOG'?'#ffeadb':'#dff5ff';let span=btn.children[1];span.textContent=x.s;for(let t of [x.d+' · '+x.c,x.n||'Add note']){let sub=document.createElement('small');sub.textContent=t;span.append(sub)}btn.lastChild.textContent=money(x.a);btn.onclick=()=>edit(x);list.append(btn)}
+if(!rows.length)list.innerHTML='<div id=empty><h2>'+(all.length?'No matching purchases':'No purchases yet')+'</h2><small>'+(all.length?'Try another filter.':'Set up Apple Pay or add a purchase above.')+'</small></div>';
+$('split').innerHTML=Object.keys(seeds).map(c=>{let v=sum(all.filter(x=>x.c===c));return v?'<span>'+c+' '+money(v)+'</span>':''}).join('')}
+async function budget(){let v=prompt('Monthly limit in GEL. Enter 0 to clear.',(db.limits[month.value]||0)/100);if(v===null)return;if(!cents(v)&&v!=='0')return alert('Enter a valid amount');db.limits[month.value]=cents(v);if(!await persist())return;render()}
+function edit(x={},msg='',demo=false){active=x.id;manual=!!active;test=demo;warn.textContent=msg;memo.value=x.n||'';shop.value=x.s||'';amt.value=x.a?(x.a/100).toFixed(2):'';day.value=x.d||(today().startsWith(month.value)?today():month.value+'-01');bank.value=x.b||'BOG';cat.value=x.c||suggest(shop.value,'');remove.hidden=!active;payment.querySelector('.primary').textContent=test?'Finish test':'Save purchase';editor.showModal();memo.focus()}
+cat.onchange=()=>manual=true;memo.oninput=shop.oninput=()=>{if(!manual)cat.value=suggest(shop.value,memo.value)};
+remove.onclick=async()=>{if(confirm('Delete this purchase?')){db.items=db.items.filter(x=>x.id!==active);if(!await persist())return;editor.close();render()}};
+payment.onsubmit=async e=>{e.preventDefault();if(test)return editor.close();let a=cents(amt.value);if(!a||day.value<start)return warn.textContent='Enter a positive GEL amount and a date from February 2027.';let x={id:active||Date.now(),a,b:bank.value,s:shop.value.trim(),n:memo.value.trim(),d:day.value,c:cat.value};db.items=db.items.filter(y=>y.id!==active);db.items.unshift(x);if(!await persist())return;month.value=x.d.slice(0,7);filter.selectedIndex=0;editor.close();render()};
+function tap(raw,demo=false){
+let [b,v,...parts]=raw.split('/');if(!['BOG','TBC'].includes(b))return;
+let s,a;try{s=decodeURIComponent(parts.join('/')).trim().slice(0,100);a=cents(decodeURIComponent(v||''))}catch{return alert('Check the Shortcut URL encoding.')}
+let d=today(),x={s,a,b,d,n:'',c:suggest(s,'')};
+if(demo||d<start)return edit(x,'Test only · Tracking starts 1 February 2027.',true);
+if(!a||!s||v==='AMOUNT'||s==='SHOP')return edit(x,'Incomplete Shortcut details. Check before saving.');
+if(db.items.some(y=>y.b===b&&y.s===s&&y.a===a&&y.d===d&&Date.now()-y.id<120000))return edit(x,'Possible duplicate. Close to skip or save as a separate purchase.');
+edit(x,'Check this GEL purchase for '+$('account').textContent+'. Save with or without a note.')}
+function route(){let raw=location.hash.slice(1);if(raw){history.replaceState(null,'',location.pathname);tap(raw)}}
+for(let b of ['BOG','TBC']){let p=document.createElement('p'),c=document.createElement('code'),btn=document.createElement('button');c.textContent=location.origin+location.pathname+'#'+b+'/AMOUNT/SHOP';btn.textContent='Copy '+b;btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.textContent);btn.textContent='Copied'}catch{prompt('Copy URL',c.textContent)}};p.append(c,' ',btn);templates.append(p)}
+function backup(){let quote=v=>'"'+String(v).replace(/^[\s]*[=+@-]/,"'$&").replaceAll('"','""')+'"';let csv=['Date,Bank,GEL,Merchant,Category,Note',...db.items.map(x=>[x.d,x.b,(x.a/100).toFixed(2),x.s,x.c,x.n].map(quote).join(','))].join('\r\n');let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));link.download='TapLedger.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000)}
+month.onchange=filter.onchange=render;
+async function init(){
+ try{
+ const state=await read();db=state.data;revision=state.revision;
+ $('account').textContent=state.email;
+ render();main.hidden=false;loading.hidden=true;route()
+ }catch{lock()}
+}
+window.onhashchange=()=>location.reload();
+window.onpageshow=e=>{if(e.persisted)location.reload()};
+document.addEventListener('visibilitychange',async()=>{
+ if(document.hidden){document.body.style.visibility='hidden';return}
+ try{
+ if(revision&&!busy&&(await read()).revision!==revision&&!busy){location.reload();return}
+ }catch{lock()}
+ document.body.style.visibility='visible'
+});
+$('action0').onclick=()=>{guide.showModal()}
+$('action1').onclick=()=>{edit()}
+$('action2').onclick=()=>{budget()}
+$('action3').onclick=()=>{backup()}
+$('action4').onclick=()=>{editor.close()}
+$('action5').onclick=()=>{guide.close()}
+$('action6').onclick=()=>{guide.close();tap('BOG/12.50/Test',true)}
+startSession().catch(()=>{loading.hidden=false;loading.textContent='Account service unavailable. Check your connection or contact the ledger owner.'})
