@@ -1,13 +1,31 @@
 import {createClient} from '@supabase/supabase-js'
+import {displayDate,parseDisplayDate,formatDateInput,shiftMonth} from './dates.js'
+import {currencies,codes,currencyOf,moneyFor,budgetKey,totalsFor,walletValue} from './currencies.js'
 
 const $=id=>document.getElementById(id);
 const names=['month','editor','payment','memo','shop','amt','bank','day','cat','remove','warn','guide','filter','list'];
 const [month,editor,payment,memo,shop,amt,bank,day,cat,remove,warn,guide,filter,list]=names.map($);
-const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tbilisi'}).format(new Date()),start='2026-12-18',money=n=>'₾'+(n/100).toFixed(2);
+const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tbilisi'}).format(new Date()),start='2026-12-18',money=n=>moneyFor(n,viewCurrency);
+let viewCurrency='GEL';
 let db,active,manual,test,revision,busy=false;
 const main=document.querySelector('main'),loading=$('loading');
 let client,user
 const login=$('login'),notice=$('notice')
+const currency=$('currency'),budgetDialog=$('budgetDialog')
+function setTheme(theme){
+ document.documentElement.dataset.theme=theme;
+ for(const b of document.querySelectorAll('.theme-toggle')){
+  b.querySelector('.theme-icon').textContent=theme==='dark'?'☀':'☾';
+  b.querySelector('.theme-label').textContent=theme==='dark'?'Light':'Dark';
+  b.setAttribute('aria-label',theme==='dark'?'Switch to light theme':'Switch to dark theme');
+ }
+ try{localStorage.setItem('pay-ledger-theme',theme)}catch{}
+}
+let theme='light';
+try{theme=localStorage.getItem('pay-ledger-theme')|| (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}
+setTheme(theme==='dark'?'dark':'light');
+document.querySelectorAll('.theme-toggle').forEach(b=>b.onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'));
+
 async function read(){
  const {data:{user:current},error}=await client.auth.getUser()
  if(error||!current||current.id!==user.id)throw Error()
@@ -34,7 +52,7 @@ async function logout(){
  location.replace('/')
 }
 async function persist(){
- busy=true;main.inert=true;editor.inert=true;$('sync').textContent='Saving…'
+ busy=true;main.inert=true;editor.inert=true;budgetDialog.inert=true;$('sync').textContent='Saving…'
  try{
  const next=crypto.randomUUID()
  const result=await client.from('ledgers').update({revision:next,contents:db}).eq('owner',user.id).eq('revision',revision).select('revision').single()
@@ -42,7 +60,7 @@ async function persist(){
  revision=next;$('sync').textContent='Saved to your private account'
  return true
  }catch{lock();alert('Changes could not be confirmed. Reopen and check your ledger before retrying.');return false}
- finally{busy=false;main.inert=false;editor.inert=false}
+ finally{busy=false;main.inert=false;editor.inert=false;budgetDialog.inert=false}
 }
 async function startSession(){
  const r=await fetch('/api/config',{cache:'no-store'})
@@ -135,7 +153,9 @@ $('ai').onclick=async()=>{
  }catch{warn.textContent='Gemini is unavailable. You can still choose a category.'}
  finally{$('ai').disabled=false}
 }
-month.min=start.slice(0,7);day.min=start;month.value=today().slice(0,7);
+month.min=start.slice(0,7);month.value=today().slice(0,7);
+$('todayLabel').textContent='Today · '+displayDate(today());
+day.oninput=()=>{day.value=formatDateInput(day.value);day.setCustomValidity('')};
 const seeds={Groceries:'carrefour spar nikora goodwill fresco vegetables milk eggs bread groceries fruit meat',Dining:'wolt glovo restaurant cafe coffee pizza lunch burger dinner mcdonalds',Transport:'bolt taxi metro bus transport petrol fuel',Shopping:'zara clothing shoes temu mall',Health:'psp aversi pharmacy medicine',Bills:'magticom silknet internet rent utilities',Education:'seu tuition university books',Other:''};
 for(let c in seeds)cat.add(new Option(c,c));
 function suggest(s,n){
@@ -147,26 +167,56 @@ for(let x of db?.items||[])if(x.id!==active)score(x.s+' '+x.n,x.c,1.5);
 return out}
 function cents(v){v=v.trim().replace(',','.');return /^\d{1,8}(\.\d{1,2})?$/.test(v)?Math.round(Number(v)*100):0}
 function render(){
-let all=db.items.filter(x=>x.d.startsWith(month.value)),sum=r=>r.reduce((a,x)=>a+x.a,0),total=sum(all),limit=db.limits[month.value];
-$('total').textContent=money(total);$('limits').textContent=limit?money(Math.abs(limit-total))+(total>limit?' over budget':' left of '+money(limit)):all.length+' purchases';
+let monthly=db.items.filter(x=>x.d.startsWith(month.value)),all=monthly.filter(x=>currencyOf(x)===viewCurrency),sum=r=>r.reduce((a,x)=>a+x.a,0),total=sum(all),limit=db.limits[budgetKey(month.value,viewCurrency)];
+const totals=totalsFor(monthly);
+$('heroLabel').textContent='Monthly spending · '+viewCurrency;
+$('currencyPanel').innerHTML=codes.map(code=>'<button type="button" class="currency-card" data-currency="'+code+'" aria-pressed="'+(code===viewCurrency)+'"><small>'+code+'</small><strong>'+moneyFor(totals[code],code)+'</strong></button>').join('');
+$('currencyPanel').querySelectorAll('button').forEach(b=>b.onclick=()=>{viewCurrency=b.dataset.currency;render()});
+$('total').textContent=money(total);$('limits').textContent=limit?money(Math.abs(limit-total))+(total>limit?' over budget':' left of '+money(limit)):'No monthly budget set';
+$('purchaseCount').textContent=String(all.length);$('averagePurchase').textContent=money(all.length?Math.round(total/all.length):0);
+$('todayLabel').textContent='Today · '+displayDate(today());
+const meter=$('budgetMeter');meter.hidden=!limit;meter.max=limit||1;meter.value=Math.min(total,limit||1);
+$('prevMonth').disabled=month.value<=month.min;$('currentMonth').hidden=month.value===today().slice(0,7);
 $('banks').innerHTML=['BOG','TBC'].map((b,i)=>{let value=sum(all.filter(x=>x.b===b)),color=i?'#078cb8':'#e96e33';return '<article style="--color:'+color+'"><div class="bank-name"><span class="dot"></span>'+(i?'TBC Bank':'Bank of Georgia')+'</div><div class="bank-value">'+money(value)+'</div><progress aria-label="'+b+' share of spending" max="'+(total||1)+'" value="'+value+'"></progress></article>'}).join('');
 list.replaceChildren();let rows=all.filter(x=>filter.selectedIndex===0||filter.value===x.b||filter.selectedIndex===3&&!x.n).sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id);
-for(let x of rows){let btn=document.createElement('button');btn.className='entry';btn.innerHTML='<em></em><span></span><div></div>';btn.firstChild.textContent=x.b;btn.firstChild.style.background=x.b==='BOG'?'#ffeadb':'#dff5ff';let span=btn.children[1];span.textContent=x.s;for(let t of [x.d+' · '+x.c,x.n||'Add note']){let sub=document.createElement('small');sub.textContent=t;span.append(sub)}btn.lastChild.textContent=money(x.a);btn.onclick=()=>edit(x);list.append(btn)}
+$('activityCount').textContent=rows.length+' of '+all.length+' purchases';
+let group,lastDate;
+for(let x of rows){
+ if(x.d!==lastDate){
+  lastDate=x.d;group=document.createElement('div');group.className='dategroup';
+  const heading=document.createElement('div');heading.className='dateheader';
+  const date=document.createElement('span'),subtotal=document.createElement('span');
+  date.textContent=displayDate(x.d);subtotal.textContent=money(sum(rows.filter(r=>r.d===x.d)));
+  heading.append(date,subtotal);group.append(heading);list.append(group);
+ }
+ let btn=document.createElement('button');btn.className='entry';btn.innerHTML='<em></em><span></span><div class="amount"></div>';btn.firstChild.textContent=x.b;btn.firstChild.style.background=x.b==='BOG'?'#ffeadb':'#dff5ff';let span=btn.children[1];span.textContent=x.s;for(let t of [x.c,x.n||'Add note']){let sub=document.createElement('small');sub.textContent=t;span.append(sub)}btn.lastChild.textContent=money(x.a);btn.onclick=()=>edit(x);group.append(btn)
+}
 if(!rows.length)list.innerHTML='<div id=empty><h2>'+(all.length?'No matching purchases':'No purchases yet')+'</h2><small>'+(all.length?'Try another filter.':'Set up Apple Pay or add a purchase above.')+'</small></div>';
-$('split').innerHTML=Object.keys(seeds).map(c=>{let v=sum(all.filter(x=>x.c===c));return v?'<span>'+c+' '+money(v)+'</span>':''}).join('')}
-async function budget(){let v=prompt('Monthly limit in GEL. Enter 0 to clear.',(db.limits[month.value]||0)/100);if(v===null)return;if(!cents(v)&&v!=='0')return alert('Enter a valid amount');db.limits[month.value]=cents(v);if(!await persist())return;render()}
-function edit(x={},msg='',demo=false){active=x.id;manual=!!active;test=demo;warn.textContent=msg;memo.value=x.n||'';shop.value=x.s||'';amt.value=x.a?(x.a/100).toFixed(2):'';day.value=x.d||(today().startsWith(month.value)?today():month.value===month.min?start:month.value+'-01');bank.value=x.b||'BOG';cat.value=x.c||suggest(shop.value,'');remove.hidden=!active;payment.querySelector('.primary').textContent=test?'Finish test':'Save purchase';editor.showModal();memo.focus()}
+const breakdown=Object.keys(seeds).map(c=>[c,sum(all.filter(x=>x.c===c))]).filter(([,v])=>v).sort((a,b)=>b[1]-a[1]);
+$('categories').hidden=!breakdown.length;
+$('split').innerHTML=breakdown.map(([c,v])=>'<div class="categoryline"><div class="category-label"><span>'+c+'</span><span>'+money(v)+'</span></div><progress aria-label="'+c+' share of spending" max="'+(total||1)+'" value="'+v+'"></progress></div>').join('')}
+
+function budget(){
+ $('budgetLabel').textContent='Limit in '+viewCurrency;
+ $('budgetAmount').value=(db.limits[budgetKey(month.value,viewCurrency)]||0)/100;
+ $('budgetError').textContent='';budgetDialog.showModal();
+}
+$('budgetClose').onclick=()=>budgetDialog.close();
+$('budgetForm').onsubmit=async e=>{e.preventDefault();const v=$('budgetAmount').value.trim();if(!cents(v)&&v!=='0'&&v!=='0.00')return $('budgetError').textContent='Enter a valid positive amount, or 0.';
+ db.limits[budgetKey(month.value,viewCurrency)]=cents(v);if(!await persist())return;budgetDialog.close();render()};
+
+function edit(x={},msg='',demo=false){active=x.id;manual=!!active;test=demo;warn.textContent=msg;memo.value=x.n||'';shop.value=x.s||'';amt.value=x.a?(x.a/100).toFixed(2):'';day.setCustomValidity('');day.value=displayDate(x.d||(today().startsWith(month.value)?today():month.value===month.min?start:month.value+'-01'));bank.value=x.b||'BOG';currency.value=x.id||x.cur?currencyOf(x):viewCurrency;cat.value=x.c||suggest(shop.value,'');remove.hidden=!active;payment.querySelector('.primary').textContent=test?'Finish test':'Save purchase';editor.showModal();memo.focus()}
 cat.onchange=()=>manual=true;memo.oninput=shop.oninput=()=>{if(!manual)cat.value=suggest(shop.value,memo.value)};
 remove.onclick=async()=>{if(confirm('Delete this purchase?')){db.items=db.items.filter(x=>x.id!==active);if(!await persist())return;editor.close();render()}};
-payment.onsubmit=async e=>{e.preventDefault();if(test)return editor.close();let a=cents(amt.value);if(!a||day.value<start)return warn.textContent='Enter a positive GEL amount and a date on or after 18 December 2026.';let x={id:active||Date.now(),a,b:bank.value,s:shop.value.trim()||'Apple Pay',n:memo.value.trim(),d:day.value,c:cat.value};db.items=db.items.filter(y=>y.id!==active);db.items.unshift(x);if(!await persist())return;month.value=x.d.slice(0,7);filter.selectedIndex=0;editor.close();render()};
+payment.onsubmit=async e=>{e.preventDefault();if(test)return editor.close();let a=cents(amt.value),date=parseDisplayDate(day.value);if(!a||!date||date<start){warn.textContent='Enter a positive amount and a valid date on or after 18/12/2026.';if(!date||date<start){day.setCustomValidity('Enter a valid date in DD/MM/YYYY format, on or after 18/12/2026.');day.reportValidity()}return;}let x={id:active||Date.now(),a,b:bank.value,cur:currency.value,s:shop.value.trim()||'Apple Pay',n:memo.value.trim(),d:date,c:cat.value};db.items=db.items.filter(y=>y.id!==active);db.items.unshift(x);if(!await persist())return;month.value=x.d.slice(0,7);viewCurrency=currencyOf(x);filter.selectedIndex=0;editor.close();render()};
 function tap(raw,demo=false){
 let [b,v,...parts]=raw.split('/');if(!['BOG','TBC'].includes(b))return;
-let s,a;try{s=decodeURIComponent(parts.join('/')).trim().slice(0,100);a=cents(decodeURIComponent(v||'').replace(/₾|GEL/gi,'').trim())}catch{return alert('Check the Shortcut URL encoding.')}
-let d=today(),x={s,a,b,d,n:'',c:suggest(s,'')};
+let s,a,cur;try{s=decodeURIComponent(parts.join('/')).trim().slice(0,100);({a,cur}=walletValue(decodeURIComponent(v||'')))}catch{return alert('Check the Shortcut URL encoding.')}
+let d=today(),x={s,a,b,d,cur,n:'',c:suggest(s,'')};
 if(demo)return edit(x,'Sample only · This purchase will not be saved.',true);
-if(!a)return edit(x,'Enter the GEL amount, then save your purchase.');
-if(db.items.some(y=>y.b===b&&y.s===(s||'Apple Pay')&&y.a===a&&y.d===d&&Date.now()-y.id<120000))return edit(x,'Possible duplicate. Close to skip or save as a separate purchase.');
-edit(x,'Check this GEL purchase for '+$('account').textContent+'. Save with or without a note.')}
+if(!a)return edit(x,'Enter the amount and check the currency, then save your purchase.');
+if(db.items.some(y=>y.b===b&&y.s===(s||'Apple Pay')&&y.a===a&&currencyOf(y)===cur&&y.d===d&&Date.now()-y.id<120000))return edit(x,'Possible duplicate. Close to skip or save as a separate purchase.');
+edit(x,'Check the amount and currency for '+$('account').textContent+'. Save with or without a note.')}
 function route(){let raw=location.hash.slice(1);if(raw){history.replaceState(null,'',location.pathname);tap(raw)}}
 let chosenBank='BOG'
 function chooseBank(b){
@@ -198,8 +248,11 @@ if(location.hash==='#setup'){
  history.replaceState(null,'',location.pathname+location.search)
  guide.showModal()
 }
-function backup(){let quote=v=>'"'+String(v).replace(/^[\s]*[=+@-]/,"'$&").replaceAll('"','""')+'"';let csv=['Date,Bank,GEL,Merchant,Category,Note',...db.items.map(x=>[x.d,x.b,(x.a/100).toFixed(2),x.s,x.c,x.n].map(quote).join(','))].join('\r\n');let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));link.download='TapLedger.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000)}
-month.onchange=filter.onchange=render;
+function backup(){let quote=v=>'"'+String(v).replace(/^[\s]*[=+@-]/,"'$&").replaceAll('"','""')+'"';let csv=['Date,Bank,Amount,Currency,Merchant,Category,Note',...db.items.map(x=>[displayDate(x.d),x.b,(x.a/100).toFixed(2),currencyOf(x),x.s,x.c,x.n].map(quote).join(','))].join('\r\n');let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));link.download='TapLedger.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000)}
+month.onchange=()=>{if(!month.value||month.value<month.min)month.value=today().slice(0,7);render()};filter.onchange=render;
+$('prevMonth').onclick=()=>{if(month.value>month.min){month.value=shiftMonth(month.value,-1);render()}};
+$('nextMonth').onclick=()=>{if(month.value<'9999-12'){month.value=shiftMonth(month.value,1);render()}};
+$('currentMonth').onclick=()=>{month.value=today().slice(0,7);render()};
 async function init(){
  try{
  const state=await read();db=state.data;revision=state.revision;
