@@ -25,6 +25,10 @@ final class BankParser {
   Matcher amount=AMOUNT.matcher(lines[0].substring(lines[0].indexOf(':')+1).trim());
   if(!amount.matches()||!lines[1].trim().matches("(?iu)^card:\\s*[*x•]+\\d{2,4}$"))return null;
   String merchant=lines[2].trim();
+  // BOG can append a terminal location after a greater-than separator.
+  // Keep only the merchant name; location and identifiers are unnecessary.
+  if(REJECT.matcher(merchant).find())return null;
+  if(merchant.contains(">"))merchant=merchant.substring(0,merchant.indexOf('>')).trim();
   if(!merchant.matches("[\\p{L}\\p{M} .&'_-]{2,60}")||REJECT.matcher(merchant).find())return null;
   for(int i=3;i<lines.length;i++){
    String line=lines[i].trim();

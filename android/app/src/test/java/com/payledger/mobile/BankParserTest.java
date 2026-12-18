@@ -3,7 +3,11 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 public class BankParserTest {
  @Test public void payment(){BankParser.Payment p=BankParser.parse("ge.bog.mobilebank","BOG","Card payment 12.50 GEL at Carrefour");assertNotNull(p);assertEquals(1250,p.cents());assertEquals("Carrefour",p.merchant());}
- @Test public void sms(){assertEquals("TBC",BankParser.parse("com.google.android.apps.messaging","TBC","Purchase 9,20 GEL").bank());}
+ @Test public void sms(){BankParser.Payment location=BankParser.parse("com.google.android.apps.messaging","4444","Purchase: GEL12.34\nCard:***1234\nSample Courier ltd>City GE\nBalance:GEL40.00, USD0.00\n18.12.2026");
+  assertNotNull(location);assertEquals("Sample Courier ltd",location.merchant());assertEquals(1234,location.cents());
+  assertNull(BankParser.parse("com.google.android.apps.messaging","4444","Deposit: GEL5.00\nSample Sender\nBalance:GEL40.00\n18.12.2026"));
+  assertNull(BankParser.parse("com.google.android.apps.messaging","4444","Outgoing transaction: GEL1.00\nGE00***0000GEL\nBalance:GEL39.00\n18.12.2026"));
+  assertEquals("TBC",BankParser.parse("com.google.android.apps.messaging","TBC","Purchase 9,20 GEL").bank());}
  @Test public void bankSmsSenders(){
   BankParser.Payment bog=BankParser.parse("com.google.android.apps.messaging","4444","Payment 7.50 GEL at Carrefour");
   assertNotNull(bog);assertEquals("BOG",bog.bank());assertEquals(750,bog.cents());assertEquals("android-sms",bog.source());
