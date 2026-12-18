@@ -1,3 +1,4 @@
+import {normalizeAndroidEvent,nativeRequest} from './android.js'
 import {createClient} from '@supabase/supabase-js'
 import {displayDate,parseDisplayDate,formatDateInput,shiftMonth} from './dates.js'
 import {currencies,codes,currencyOf,moneyFor,budgetKey,totalsFor,walletValue} from './currencies.js'
@@ -51,7 +52,7 @@ function lock(){
 }
 async function logout(){
  if(unsynced&&!confirm(vault?'Encrypted changes remain on this device. Sign out?':'Unsynced changes will be lost. Sign out anyway?'))return
- unsynced=false;vault=null;main.hidden=true
+ if(window.PayLedgerNative)await nativeRequest('unbind').catch(()=>{});unsynced=false;vault=null;main.hidden=true
  const {error}=await client.auth.signOut({scope:'local'})
  if(error){lock();return}
  location.replace('/')
@@ -76,7 +77,7 @@ async function startSession(){
  client=createClient(config.url,config.key,{auth:{flowType:'pkce',detectSessionInUrl:false}})
  aiReady=config.ai;passkeysReady=config.passkeys===true; $('ai').hidden=!aiReady; $('askClaude').disabled=!aiReady;$('scanReceipt').disabled=!aiReady; $('claudeStatus').textContent=aiReady?'Claude is configured. Access may be restricted by the owner.':'Claude needs a server API key. Contact the owner.'; $('passkeyLogin').hidden=!passkeysReady||!window.PublicKeyCredential;$('passkeyRegister').hidden=!passkeysReady||!window.PublicKeyCredential; if(passkeysReady)$('passkeyStatus').textContent='Register a supported passkey on this device.'
  client.auth.onAuthStateChange((event,session)=>{
-  if(user&&session?.user.id!==user.id){main.hidden=true;location.replace('/')}
+  if(user&&session?.user.id!==user.id){main.hidden=true;if(window.PayLedgerNative)nativeRequest('unbind').finally(()=>location.replace('/')).catch(()=>{});else location.replace('/')}
  })
  const params=new URLSearchParams(location.search)
  const code=params.get('code')
@@ -95,7 +96,7 @@ async function startSession(){
   }
  }
  const {data:{session}}=await client.auth.getSession()
- if(!session){loading.hidden=true;login.hidden=false;return}
+ if(!session){if(window.PayLedgerNative)await nativeRequest('unbind').catch(()=>{});loading.hidden=true;login.hidden=false;return}
  user=session.user
  await init()
 }
@@ -212,7 +213,7 @@ for(let x of rows){
   date.textContent=displayDate(x.d);subtotal.textContent=query?'Search results':money(sum(expenses(rows.filter(r=>r.d===x.d))))+' spent';
   heading.append(date,subtotal);group.append(heading);list.append(group);
  }
- let btn=document.createElement('button');btn.className='entry';btn.innerHTML='<em></em><span></span><div class="amount"></div>';btn.firstChild.textContent=x.b;btn.firstChild.style.background=x.b==='BOG'?'#ffeadb':x.b==='Cash'?'#e1f1dc':'#dff5ff';let span=btn.children[1];span.textContent=x.s;for(let t of [kindOf(x)==='transfer'?'Transfer to '+x.to:kindOf(x)==='income'?'Income':x.c,x.n||'Add note',...(cardName(x.card)?[cardName(x.card)]:[]),...(x.receipt?['Receipt attached']:[])]){let sub=document.createElement('small');sub.textContent=t;span.append(sub)}btn.lastChild.textContent=(kindOf(x)==='income'?'+':kindOf(x)==='transfer'?'↔ ':'')+moneyFor(x.a,currencyOf(x));if(kindOf(x)==='income')btn.lastChild.classList.add('income-amount');btn.onclick=()=>edit(x);addSwipe(btn,x);group.append(btn)
+ let btn=document.createElement('button');btn.className='entry';btn.innerHTML='<em></em><span></span><div class="amount"></div>';btn.firstChild.textContent=x.b;btn.firstChild.style.background=x.b==='BOG'?'#ffeadb':x.b==='Cash'?'#e1f1dc':'#dff5ff';let span=btn.children[1];span.textContent=x.s;for(let t of [kindOf(x)==='transfer'?'Transfer to '+x.to:kindOf(x)==='income'?'Income':x.c,x.n||'Add note',...(cardName(x.card)?[cardName(x.card)]:[]),...(x.receipt?['Receipt attached']:[]),...(x.source?.startsWith('android-')?['Android payment alert · unverified']:[])]){let sub=document.createElement('small');sub.textContent=t;span.append(sub)}btn.lastChild.textContent=(kindOf(x)==='income'?'+':kindOf(x)==='transfer'?'↔ ':'')+moneyFor(x.a,currencyOf(x));if(kindOf(x)==='income')btn.lastChild.classList.add('income-amount');btn.onclick=()=>edit(x);addSwipe(btn,x);group.append(btn)
 }
 if(!rows.length)list.innerHTML='<div id=empty><h2>'+(query||transactions.length?'No matching transactions':'No transactions yet')+'</h2><small>'+(query||transactions.length?'Try another filter or search.':'Set up Apple Pay or add a transaction above.')+'</small></div>';
 const breakdown=categoryNames().map(c=>[c,sum(all.filter(x=>x.c===c))]).filter(([,v])=>v).sort((a,b)=>b[1]-a[1]);
@@ -231,14 +232,14 @@ $('budgetForm').onsubmit=async e=>{e.preventDefault();const v=$('budgetAmount').
 function edit(x={},msg='',demo=false){receiptGeneration++;receiptBusy=false;receiptDraft=validReceipt(x.receipt)?x.receipt:'';$('attachFile').value='';$('attachStatus').textContent='Stored privately with the transaction as a compressed preview.';$('receiptAttach').hidden=demo;showReceipt();refreshCategories();$('transactionKind').value=kindOf(x);$('destination').value=x.to||'TBC';updateKind();active=x.id;manual=!!active;test=demo;updateKind();warn.textContent=msg;memo.value=x.n||'';shop.value=x.s||'';amt.value=x.a?(x.a/100).toFixed(2):'';day.setCustomValidity('');day.value=displayDate(x.d||(today().startsWith(month.value)?today():month.value===month.min?start:month.value+'-01'));bank.value=x.b||'BOG';refreshCardChoices(x.card||'');currency.value=x.id||x.cur?currencyOf(x):viewCurrency;cat.value=x.c||suggest(shop.value,'');remove.hidden=!active;payment.querySelector('.primary').textContent=test?'Finish test':'Save transaction';editor.showModal()}
 cat.onchange=()=>manual=true;memo.oninput=shop.oninput=()=>{if(!manual)cat.value=suggest(shop.value,memo.value)};
 remove.onclick=async()=>{if(confirm('Delete this transaction?')){db.items=db.items.filter(x=>x.id!==active);if(!await persist())return;editor.close();render()}};
-payment.onsubmit=async e=>{e.preventDefault();if(test)return editor.close();if(receiptBusy)return warn.textContent='Please wait for the receipt to finish processing.';let a=cents(amt.value),date=parseDisplayDate(day.value);if(!a||!date||date<start){warn.textContent='Enter a positive amount and a valid date on or after 18/12/2026.';if(!date||date<start){day.setCustomValidity('Enter a valid date in DD/MM/YYYY format, on or after 18/12/2026.');day.reportValidity()}return;}let kind=$('transactionKind').value,to=$('destination').value;if(kind==='transfer'&&to===bank.value){warn.textContent='Choose a different destination wallet.';return}let x={id:active||Date.now(),a,b:bank.value,cur:currency.value,s:shop.value.trim()||(kind==='income'?'Income':kind==='transfer'?'Wallet transfer':'Apple Pay'),n:memo.value.trim(),d:date,c:cat.value,kind,...(kind==='transfer'?{to}:{}),...($('cardChoice').value&&kind!=='transfer'?{card:$('cardChoice').value}:{}),...(receiptDraft?{receipt:receiptDraft}:{})};const nextItems=[x,...db.items.filter(y=>y.id!==active)];if(new TextEncoder().encode(JSON.stringify({...db,items:nextItems})).length>1350000){warn.textContent='Ledger storage limit reached. Remove a receipt or export your data before adding more.';return}db.items=nextItems;if(!await persist())return;month.value=x.d.slice(0,7);viewCurrency=currencyOf(x);selectedDay='';$('transactionSearch').value='';filter.selectedIndex=0;editor.close();render()};
+payment.onsubmit=async e=>{e.preventDefault();if(test)return editor.close();if(receiptBusy)return warn.textContent='Please wait for the receipt to finish processing.';let a=cents(amt.value),date=parseDisplayDate(day.value);if(!a||!date||date<start){warn.textContent='Enter a positive amount and a valid date on or after 18/12/2026.';if(!date||date<start){day.setCustomValidity('Enter a valid date in DD/MM/YYYY format, on or after 18/12/2026.');day.reportValidity()}return;}let kind=$('transactionKind').value,to=$('destination').value;if(kind==='transfer'&&to===bank.value){warn.textContent='Choose a different destination wallet.';return}let previous=db.items.find(y=>y.id===active);let x={...(previous?.source?{source:previous.source,capturedAt:previous.capturedAt}:{}),id:active||Date.now(),a,b:bank.value,cur:currency.value,s:shop.value.trim()||(kind==='income'?'Income':kind==='transfer'?'Wallet transfer':'Apple Pay'),n:memo.value.trim(),d:date,c:cat.value,kind,...(kind==='transfer'?{to}:{}),...($('cardChoice').value&&kind!=='transfer'?{card:$('cardChoice').value}:{}),...(receiptDraft?{receipt:receiptDraft}:{})};const nextItems=[x,...db.items.filter(y=>y.id!==active)];if(new TextEncoder().encode(JSON.stringify({...db,items:nextItems})).length>1350000){warn.textContent='Ledger storage limit reached. Remove a receipt or export your data before adding more.';return}db.items=nextItems;if(!await persist())return;month.value=x.d.slice(0,7);viewCurrency=currencyOf(x);selectedDay='';$('transactionSearch').value='';filter.selectedIndex=0;editor.close();render()};
 function tap(raw,demo=false){
 let [b,v,...parts]=raw.split('/');if(!['BOG','TBC'].includes(b))return;
 let s,a,cur;try{s=decodeURIComponent(parts.join('/')).trim().slice(0,100);({a,cur}=walletValue(decodeURIComponent(v||'')))}catch{return alert('Check the Shortcut URL encoding.')}
 let d=today(),x={s,a,b,d,cur,n:'',c:suggest(s,'')};
 if(demo)return edit(x,'Sample only · This purchase will not be saved.',true);
 if(!a)return edit(x,'Enter the amount and check the currency, then save your purchase.');
-if(db.items.some(y=>kindOf(y)==='expense'&&y.b===b&&y.s===(s||'Apple Pay')&&y.a===a&&currencyOf(y)===cur&&y.d===d&&Date.now()-y.id<120000))return edit(x,'Possible duplicate. Close to skip or save as a separate purchase.');
+if(db.items.some(y=>kindOf(y)==='expense'&&y.b===b&&y.s===(s||'Apple Pay')&&y.a===a&&currencyOf(y)===cur&&y.d===d&&Date.now()-(y.capturedAt||Number(y.id))<120000))return edit(x,'Possible duplicate. Close to skip or save as a separate purchase.');
 edit(x,'Check the amount and currency for '+$('account').textContent+'. Save with or without a note.')}
 function route(){let raw=location.hash.slice(1);if(raw){history.replaceState(null,'',location.pathname);tap(raw)}}
 let chosenBank='BOG'
@@ -298,7 +299,7 @@ async function init(){
  try{
  const state=await read();db=state.data;revision=state.revision;
  $('account').textContent=state.email;
- render();showOffline();main.hidden=false;loading.hidden=true;if(readDraft()){$('vaultStatus').textContent='An encrypted draft is available to recover.';page('profile')}route()
+ render();showOffline();main.hidden=false;loading.hidden=true;if(readDraft()){$('vaultStatus').textContent='An encrypted draft is available to recover.';page('profile')}route();if(window.PayLedgerNative)startAndroid()
  }catch{lock()}
 }
 window.onhashchange=()=>location.reload();
@@ -473,3 +474,41 @@ $('vaultClose').onclick=()=>{$('vaultPass').value='';$('vaultDialog').close()};$
 $('vaultDiscard').onclick=()=>{if(!confirm('Permanently delete this local encrypted draft? Cloud records are unchanged.'))return;clearEncryptedDraft();vault=null;$('vaultDialog').close();renderVaultStatus()};
 $('vaultForm').onsubmit=async e=>{e.preventDefault();if(!user)return;const pass=$('vaultPass').value;$('vaultForm').inert=true;try{if(vaultMode==='recover'){const packet=readDraft();if(!packet)throw Error('Draft unavailable.');const r=await openVault(pass,user.id,packet);if(r.payload.revision!==revision)throw Error('Cloud ledger changed. Draft kept encrypted to avoid overwriting newer records.');if(!Array.isArray(r.payload.contents?.items)||!r.payload.contents?.limits)throw Error('Invalid draft.');vault=r.vault;db=r.payload.contents;unsynced=true;render();showOffline();$('vaultDialog').close();if(navigator.onLine!==false)await syncPending()}else{vault=await deriveVault(pass);if(unsynced)await storeEncryptedDraft();$('vaultDialog').close()}renderVaultStatus()}catch(err){$('vaultError').textContent=err.message||'Unable to decrypt this draft.'}finally{$('vaultPass').value='';$('vaultForm').inert=false}};
 startSession().catch(()=>{loading.hidden=false;loading.textContent='Account service unavailable. Check your connection or contact the ledger owner.'})
+
+
+let androidPolling=false,androidBound=false;
+async function androidStatus(action='status'){
+ if(!user||!androidBound)return;
+ try{
+ const r=await nativeRequest(action,user.id);
+ $('androidStatus').textContent=r.enabled&&r.access?'Automatic capture is active. Supported alerts sync when Pay Ledger is open.':r.enabled?'Allow Pay Ledger in Android notification access settings.':'Automatic capture is off.';
+ $('androidOff').disabled=!r.enabled;
+ }catch{$('androidStatus').textContent='Android capture unavailable. Try reopening Pay Ledger.'}
+}
+async function startAndroid(){
+ $('androidCapture').hidden=false;
+ try{await nativeRequest('bind',user.id);androidBound=true}catch{$('androidStatus').textContent='Could not connect to Android capture.';return}
+ $('androidOn').onclick=()=>androidStatus('enable');
+ $('androidOff').onclick=()=>androidStatus('disable');
+ await androidStatus();
+ setInterval(()=>{if(!document.hidden){androidStatus();androidSync()}},12000);
+ androidSync();
+}
+async function androidSync(){
+ if(androidPolling||!androidBound||!user||!db||main.hidden||busy||unsynced||readDraft()||document.hidden||navigator.onLine===false||document.querySelector('dialog[open]'))return;
+ androidPolling=true;const owner=user.id;
+ try{
+ const r=await nativeRequest('pull',owner);
+ if(user.id!==owner||main.hidden||busy||unsynced||readDraft()||document.querySelector('dialog[open]')||navigator.onLine===false)return;
+ const existing=new Set(db.items.map(x=>x.id)),ids=[],items=[];
+ for(const e of r.events||[]){
+ const x=normalizeAndroidEvent(e,start);if(!x)continue;
+ if(existing.has(x.id)){ids.push(e.id);continue}
+ const twin=[...db.items,...items].find(y=>y.source?.startsWith('android-')&&y.source!==x.source&&y.b===x.b&&y.cur===x.cur&&y.a===x.a&&y.s===x.s&&Math.abs(y.capturedAt-x.capturedAt)<90000);
+ if(twin){ids.push(e.id);continue}
+ x.c=suggest(x.s,'');items.push(x);ids.push(e.id);existing.add(x.id);
+ }
+ if(items.length){const next={...db,items:[...items,...db.items]};if(new TextEncoder().encode(JSON.stringify(next)).length>1350000)return;db=next;if(!await persist()||unsynced)return;render();}
+ if(ids.length&&!unsynced&&user.id===owner)await nativeRequest('ack',owner,{ids});
+ }catch{/* Keep pending alerts for retry. */}finally{androidPolling=false}
+}
