@@ -1,4 +1,4 @@
-# Pay Ledger 2.0
+# Pay Ledger 3.0 — Financial Intelligence
 
 Vercel + Supabase, private per-user JSON ledgers with row-level security and optimistic revision checks. Existing expense records default to GEL and do not need migration. Apple Pay #BOG/ and #TBC/ links continue to work. No bank credentials are collected.
 
@@ -8,8 +8,15 @@ Vercel + Supabase, private per-user JSON ledgers with row-level security and opt
 - Optional passkeys require enabling passkey authentication in Supabase Auth (relying party ID pay-ledger-rosy.vercel.app, matching HTTPS origin), then setting `PASSKEYS_ENABLED=true` in Vercel. Test real device registration and login before rolling out.
 - Use manual opening balances, transaction entry, or Apple Pay capture. Bank balances are not verified; the app does not connect directly to bank accounts.
 - NBG public reference rates display on request. No rates are fabricated when the server is unavailable.
-- Offline editing is limited to the open authenticated tab, stored only in memory, and synchronizes on reconnect using revision checks. Closing/reloading loses unsynced changes. No sensitive ledger data is persisted locally.
+- Offline editing runs in the open authenticated tab. Opt in to AES-GCM/PBKDF2 encrypted draft storage with a separate 12+ character passphrase. The passphrase/key remain in memory, only authenticated ciphertext is persisted locally, and recovery requires the same signed-in account and unchanged ledger revision. Cold-start offline authentication and concurrent draft merging are not implemented. If encryption is off, closing the tab loses unsynced edits.
 - Excel-compatible SpreadsheetML (.xml), CSV, and print-to-PDF reports; transaction types and currencies retained. Plans track progress separately, not actual transfers. Recurring detection is a suggestion, not automatic posting or background notifications.
 
 ## Validation
 Node 24: npm ci && npm test && npm run build. Tests cover isolated database access policies, recovery, legacy dates/currencies/shortcuts, income/transfer totals, validation, exports and DOM interactions. Passkeys, Claude billing and iPhone automation require configured services.
+
+## Financial Intelligence
+- Calendar, global transaction search, allowance estimates based on entered balances and upcoming recurring bills, optional reserves, salary countdown, and an indicative budget/commitments score. No automatic bank feed or future income assumption. Bill reminders appear in-app, not as push notifications.
+- Card nicknames tag expenses within BOG/TBC, without storing card numbers or separating bank balances. Archive preserves past activity. Custom categories are per account.
+- Receipt attachments are compressed previews saved inside the existing private ledger, with a conservative storage cap; not external file storage.
+- Sharing creates a selected split expense summary via the device share sheet or a downloaded text file, never gives another user access to the private ledger. No live shared account or revocable recipient access.
+- Mobile navigation dock, swipe-to-open editor (deletion requires confirmation), three local palettes and app emblems. iOS home-screen icon may require re-adding the web app; haptics depend on browser support.

@@ -4,11 +4,13 @@ import assert from 'node:assert/strict'
 import * as dates from './dates.js'
 import * as currencies from './currencies.js'
 import * as finance from './finance.js'
+import * as intelligence from './intelligence.js'
+import * as vault from './vault.js'
 const w = new Window({url:'https://pay-ledger-rosy.vercel.app/' , settings:{disableJavaScriptEvaluation:true,disableJavaScriptFileLoading:true,disableCSSFileLoading:true}})
 const d = w.document
 d.write(readFileSync('public/index.html','utf8').replace('<script src="/app.js" defer></script>',''))
 const src=readFileSync('app.js','utf8').replace(/^import .*\n/gm,'').split('startSession().catch')[0]
-const ctx={document:d,window:w,location:w.location,history:w.history,localStorage:w.localStorage,matchMedia:w.matchMedia.bind(w),Option:class {constructor(label,value){const o=d.createElement('option');o.textContent=label;o.value=value;return o}},...dates,...currencies,...finance,assert}
+const ctx={document:d,window:w,location:w.location,history:w.history,localStorage:w.localStorage,matchMedia:w.matchMedia.bind(w),Option:class {constructor(label,value){const o=d.createElement('option');o.textContent=label;o.value=value;return o}},...dates,...currencies,...finance,...intelligence,...vault,assert}
 const test = new Function(...Object.keys(ctx), 'return (async()=>{'+src+`
  const current=today()
  db={items:[
@@ -119,7 +121,39 @@ const test = new Function(...Object.keys(ctx), 'return (async()=>{'+src+`
  $('monthPicker').click()
  assert.equal($('monthChoices').querySelectorAll('button:disabled').length,11)
  $('monthClose').click()
- console.log('DOM tests passed: custom month chooser, date navigation, currencies, budgets, Apple Pay, theme and finance flows')
+ month.value=current.slice(0,7);render()
+ assert.ok($('calendarGrid').querySelectorAll('button').length>=28)
+ $('calendarGrid').querySelectorAll('button')[Number(current.slice(-2))-1].click()
+ assert.equal(selectedDay,current)
+ $('clearCalendar').click()
+ assert.equal(selectedDay,'')
+ $('transactionSearch').value='USD test';render()
+ assert.ok($('list').textContent.includes('USD test'))
+ assert.ok($('list').textContent.includes('$'))
+ $('clearSearch').click()
+ $('categoryName').value='University meals'
+ await $('categoryForm').onsubmit({preventDefault(){}})
+ assert.ok(db.customCategories.includes('University meals'))
+ openCard()
+ $('cardBank').value='BOG';$('cardName').value='Student card'
+ await $('cardForm').onsubmit({preventDefault(){}})
+ assert.equal(db.cards[0].bank,'BOG')
+ edit({b:'BOG',cur:'GEL',a:100,d:current,s:'Test custom',c:'University meals'})
+ assert.equal(cat.value,'University meals')
+ $('cardChoice').value=db.cards[0].id
+ await payment.onsubmit({preventDefault(){}})
+ assert.equal(db.items[0].card,db.cards[0].id)
+ assert.ok($('split').textContent.includes('University meals'))
+ openAllowance()
+ $('reserveAmount').value='20';$('salaryDay').value='25'
+ await $('intelligenceForm').onsubmit({preventDefault(){}})
+ assert.equal(db.reserves.GEL,2000)
+ assert.equal(db.salaryDay,25)
+ assert.notEqual($('salaryCountdown').textContent,'Not set')
+ $('palette').value='ocean';$('palette').onchange()
+ assert.equal(document.documentElement.dataset.palette,'ocean')
+ $('palette').value='forest';$('palette').onchange()
+ console.log('DOM tests passed: calendar, search, custom categories, card tags, salary, allowance, appearance and legacy flows')
  })()`)
 await test(...Object.values(ctx))
 await w.close()
