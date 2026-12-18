@@ -15,7 +15,7 @@ public class BankListener extends NotificationListenerService {
   try{
    byte[] hash=MessageDigest.getInstance("SHA-256").digest((sbn.getKey()+"|"+sbn.getPostTime()+"|"+p.bank()+"|"+p.cents()+"|"+p.cur()).getBytes(StandardCharsets.UTF_8));
    StringBuilder id=new StringBuilder();for(byte v:hash)id.append(String.format("%02x",v&255));
-   JSONObject x=new JSONObject().put("id",id.toString()).put("bank",p.bank()).put("cur",p.cur()).put("cents",p.cents()).put("merchant",p.merchant()).put("source",p.source()).put("capturedAt",sbn.getPostTime());
+   JSONObject x=new JSONObject().put("id",id.toString()).put("bank",p.bank()).put("cur",p.cur()).put("cents",p.cents()).put("merchant",p.merchant()).put("source",p.source()).put("capturedAt",sbn.getPostTime()).put("kind",p.kind()).put("balances",new JSONObject(p.balances()));
    QueueStore.add(this,owner,x);
   }catch(Exception ignored){/* Do not log private notification data. */}
  }

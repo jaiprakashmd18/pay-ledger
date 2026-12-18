@@ -4,9 +4,9 @@ import static org.junit.Assert.*;
 public class BankParserTest {
  @Test public void payment(){BankParser.Payment p=BankParser.parse("ge.bog.mobilebank","BOG","Card payment 12.50 GEL at Carrefour");assertNotNull(p);assertEquals(1250,p.cents());assertEquals("Carrefour",p.merchant());}
  @Test public void sms(){BankParser.Payment location=BankParser.parse("com.google.android.apps.messaging","4444","Purchase: GEL12.34\nCard:***1234\nSample Courier ltd>City GE\nBalance:GEL40.00, USD0.00\n18.12.2026");
-  assertNotNull(location);assertEquals("Sample Courier ltd",location.merchant());assertEquals(1234,location.cents());
-  assertNull(BankParser.parse("com.google.android.apps.messaging","4444","Deposit: GEL5.00\nSample Sender\nBalance:GEL40.00\n18.12.2026"));
-  assertNull(BankParser.parse("com.google.android.apps.messaging","4444","Outgoing transaction: GEL1.00\nGE00***0000GEL\nBalance:GEL39.00\n18.12.2026"));
+  assertNotNull(location);assertEquals("Sample Courier ltd",location.merchant());assertEquals(1234,location.cents());assertEquals(Long.valueOf(4000),location.balances().get("GEL"));assertEquals(Long.valueOf(0),location.balances().get("USD"));
+  BankParser.Payment deposit=BankParser.parse("com.google.android.apps.messaging","4444","Deposit: GEL5.00\nSample Sender\nBalance:GEL40.00\n18.12.2026");assertNotNull(deposit);assertEquals("deposit",deposit.kind());assertEquals("Bank deposit",deposit.merchant());assertEquals(Long.valueOf(4000),deposit.balances().get("GEL"));
+  BankParser.Payment outgoing=BankParser.parse("com.google.android.apps.messaging","4444","Outgoing transaction: GEL1.00\nGE00***0000GEL\nBalance:GEL39.00\n18.12.2026");assertNotNull(outgoing);assertEquals("outgoing",outgoing.kind());assertEquals("Outgoing transfer",outgoing.merchant());assertEquals(Long.valueOf(3900),outgoing.balances().get("GEL"));
   assertEquals("TBC",BankParser.parse("com.google.android.apps.messaging","TBC","Purchase 9,20 GEL").bank());}
  @Test public void bankSmsSenders(){
   BankParser.Payment bog=BankParser.parse("com.google.android.apps.messaging","4444","Payment 7.50 GEL at Carrefour");

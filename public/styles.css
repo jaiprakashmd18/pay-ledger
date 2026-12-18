@@ -341,3 +341,6 @@ header strong i,.auth-brand i{background:var(--hero);color:var(--accent-light)}
  .salary-box button{font-size:.78rem;max-width:135px}
 }
 @media(max-width:350px){.calendar-grid,.calendar-week{gap:3px}.calendar-grid>button{font-size:.72rem}.calendar-grid small{font-size:.52rem}.calendar-grid>button,.calendar-blank{min-height:49px}}
+
+.bank-reported{display:grid;gap:8px}.bank-snapshot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}.bank-snapshot small{overflow-wrap:anywhere}
+.bank-review-item{padding:14px 0;border-top:1px solid var(--line);min-width:0}.bank-review-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.bank-review-actions{display:flex;flex-wrap:wrap;gap:8px}.bank-review-actions button{min-height:44px;flex:1 1 130px;white-space:normal;min-width:0}.bank-review-item p{overflow-wrap:anywhere}

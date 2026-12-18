@@ -1,4 +1,4 @@
-import {normalizeAndroidEvent,nativeRequest} from './android.js'
+import {mergeAndroidEvents,nativeRequest} from './android.js'
 import {createClient} from '@supabase/supabase-js'
 import {displayDate,parseDisplayDate,formatDateInput,shiftMonth} from './dates.js'
 import {currencies,codes,currencyOf,moneyFor,budgetKey,totalsFor,walletValue} from './currencies.js'
@@ -11,7 +11,7 @@ const names=['month','editor','payment','memo','shop','amt','bank','day','cat','
 const [month,editor,payment,memo,shop,amt,bank,day,cat,remove,warn,guide,filter,list]=names.map($);
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tbilisi'}).format(new Date()),start='2026-12-18',money=n=>moneyFor(n,viewCurrency);
 let viewCurrency='GEL';
-let db,active,manual,test,revision,busy=false;
+let db,active,manual,test,revision,busy=false,reviewId;
 const main=document.querySelector('main'),loading=$('loading');
 let client,user,aiReady=false,passkeysReady=false,unsynced=false,activePage='home'
 let selectedDay='',receiptDraft='',receiptBusy=false,receiptGeneration=0,editingCard='',vault=null,vaultMode='enable'
@@ -246,10 +246,10 @@ $('budgetClose').onclick=()=>budgetDialog.close();
 $('budgetForm').onsubmit=async e=>{e.preventDefault();const v=$('budgetAmount').value.trim();if(!cents(v)&&v!=='0'&&v!=='0.00')return $('budgetError').textContent='Enter a valid positive amount, or 0.';
  db.limits[budgetKey(month.value,viewCurrency)]=cents(v);if(!await persist())return;budgetDialog.close();render()};
 
-function edit(x={},msg='',demo=false){receiptGeneration++;receiptBusy=false;receiptDraft=validReceipt(x.receipt)?x.receipt:'';$('attachFile').value='';$('attachStatus').textContent='Stored privately with the transaction as a compressed preview.';$('receiptAttach').hidden=demo;showReceipt();refreshCategories();$('transactionKind').value=kindOf(x);$('destination').value=x.to||'TBC';updateKind();active=x.id;manual=!!active;test=demo;updateKind();warn.textContent=msg;memo.value=x.n||'';shop.value=x.s||'';amt.value=x.a?(x.a/100).toFixed(2):'';day.setCustomValidity('');day.value=displayDate(x.d||(today().startsWith(month.value)?today():month.value===month.min?start:month.value+'-01'));bank.value=x.b||'BOG';refreshCardChoices(x.card||'');currency.value=x.id||x.cur?currencyOf(x):viewCurrency;cat.value=x.c||suggest(shop.value,'');remove.hidden=!active;payment.querySelector('.primary').textContent=test?'Finish test':'Save transaction';editor.showModal()}
+function edit(x={},msg='',demo=false){reviewId=undefined;receiptGeneration++;receiptBusy=false;receiptDraft=validReceipt(x.receipt)?x.receipt:'';$('attachFile').value='';$('attachStatus').textContent='Stored privately with the transaction as a compressed preview.';$('receiptAttach').hidden=demo;showReceipt();refreshCategories();$('transactionKind').value=kindOf(x);$('destination').value=x.to||'TBC';updateKind();active=x.id;manual=!!active;test=demo;updateKind();warn.textContent=msg;memo.value=x.n||'';shop.value=x.s||'';amt.value=x.a?(x.a/100).toFixed(2):'';day.setCustomValidity('');day.value=displayDate(x.d||(today().startsWith(month.value)?today():month.value===month.min?start:month.value+'-01'));bank.value=x.b||'BOG';refreshCardChoices(x.card||'');currency.value=x.id||x.cur?currencyOf(x):viewCurrency;cat.value=x.c||suggest(shop.value,'');remove.hidden=!active;payment.querySelector('.primary').textContent=test?'Finish test':'Save transaction';editor.showModal()}
 cat.onchange=()=>manual=true;memo.oninput=shop.oninput=()=>{if(!manual)cat.value=suggest(shop.value,memo.value)};
 remove.onclick=async()=>{if(confirm('Delete this transaction?')){db.items=db.items.filter(x=>x.id!==active);if(!await persist())return;editor.close();render()}};
-payment.onsubmit=async e=>{e.preventDefault();if(test)return editor.close();if(receiptBusy)return warn.textContent='Please wait for the receipt to finish processing.';let a=cents(amt.value),date=parseDisplayDate(day.value);if(!a||!date||date<start){warn.textContent='Enter a positive amount and a valid date on or after 18/12/2026.';if(!date||date<start){day.setCustomValidity('Enter a valid date in DD/MM/YYYY format, on or after 18/12/2026.');day.reportValidity()}return;}let kind=$('transactionKind').value,to=$('destination').value;if(kind==='transfer'&&to===bank.value){warn.textContent='Choose a different destination wallet.';return}let previous=db.items.find(y=>y.id===active);let x={...(previous?.source?{source:previous.source,capturedAt:previous.capturedAt}:{}),id:active||Date.now(),a,b:bank.value,cur:currency.value,s:shop.value.trim()||(kind==='income'?'Income':kind==='transfer'?'Wallet transfer':'Apple Pay'),n:memo.value.trim(),d:date,c:cat.value,kind,...(kind==='transfer'?{to}:{}),...($('cardChoice').value&&kind!=='transfer'?{card:$('cardChoice').value}:{}),...(receiptDraft?{receipt:receiptDraft}:{})};const nextItems=[x,...db.items.filter(y=>y.id!==active)];if(new TextEncoder().encode(JSON.stringify({...db,items:nextItems})).length>1350000){warn.textContent='Ledger storage limit reached. Remove a receipt or export your data before adding more.';return}db.items=nextItems;if(!await persist())return;month.value=x.d.slice(0,7);viewCurrency=currencyOf(x);selectedDay='';$('transactionSearch').value='';filter.selectedIndex=0;editor.close();render()};
+payment.onsubmit=async e=>{e.preventDefault();if(test)return editor.close();if(receiptBusy)return warn.textContent='Please wait for the receipt to finish processing.';let a=cents(amt.value),date=parseDisplayDate(day.value);if(!a||!date||date<start){warn.textContent='Enter a positive amount and a valid date on or after 18/12/2026.';if(!date||date<start){day.setCustomValidity('Enter a valid date in DD/MM/YYYY format, on or after 18/12/2026.');day.reportValidity()}return;}let kind=$('transactionKind').value,to=$('destination').value;if(kind==='transfer'&&to===bank.value){warn.textContent='Choose a different destination wallet.';return}let previous=db.items.find(y=>y.id===active)||(db.bankReview||[]).find(y=>y.id===reviewId);let x={...(previous?.source?{source:previous.source,capturedAt:previous.capturedAt}:{}),id:active||Date.now(),a,b:bank.value,cur:currency.value,s:shop.value.trim()||(kind==='income'?'Income':kind==='transfer'?'Wallet transfer':'Apple Pay'),n:memo.value.trim(),d:date,c:cat.value,kind,...(kind==='transfer'?{to}:{}),...($('cardChoice').value&&kind!=='transfer'?{card:$('cardChoice').value}:{}),...(receiptDraft?{receipt:receiptDraft}:{})};const nextItems=[x,...db.items.filter(y=>y.id!==active)];if(new TextEncoder().encode(JSON.stringify({...db,items:nextItems})).length>1350000){warn.textContent='Ledger storage limit reached. Remove a receipt or export your data before adding more.';return}db.items=nextItems;if(reviewId){db.bankReview=(db.bankReview||[]).filter(y=>y.id!==reviewId);rememberBankAlert(reviewId)}if(!await persist())return;month.value=x.d.slice(0,7);viewCurrency=currencyOf(x);selectedDay='';$('transactionSearch').value='';filter.selectedIndex=0;editor.close();render()};
 function tap(raw,demo=false){
 let [b,v,...parts]=raw.split('/');if(!['BOG','TBC'].includes(b))return;
 let s,a,cur;try{s=decodeURIComponent(parts.join('/')).trim().slice(0,100);({a,cur}=walletValue(decodeURIComponent(v||'')))}catch{return alert('Check the Shortcut URL encoding.')}
@@ -353,13 +353,36 @@ function renderExtras(){
  for(const w of wallets){
   const card=el('article','','wallet-card');card.append(el('h3',w==='Cash'?'Cash wallet':w==='BOG'?'Bank of Georgia':'TBC Bank'))
   const values=el('div','','wallet-values');for(const code of codes){const n=walletBalance(db.items,w,code,db.opening?.[w+':'+code]||0);const row=el('div','','wallet-value');row.append(el('small',code),el('strong',moneyFor(n,code)));values.append(row)}card.append(values)
+  const reported=el('div','','bank-reported');
+  for(const code of codes){const snap=db.bankAlerts?.[w+':'+code];if(snap&&Number.isSafeInteger(snap.cents)&&Number.isSafeInteger(snap.capturedAt)){const row=el('div','','bank-snapshot');row.append(el('strong',moneyFor(snap.cents,code)),el('small','SMS · '+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tbilisi',dateStyle:'short',timeStyle:'short'}).format(new Date(snap.capturedAt))));reported.append(row)}}
+  if(reported.childElementCount){card.append(el('p','Last reported bank balance (not live)','muted'),reported)}
   cards.append(card)
  }
+ renderBankReview();
  $('analysisMonth').textContent=month.value.slice(5)+'/'+month.value.slice(0,4)+' · '+viewCurrency
  const trend=$('trend');trend.replaceChildren()
  const periods=Array.from({length:6},(_,i)=>shiftMonth(month.value,i-5)),stats=periods.map(p=>monthlySummary(db.items,p,viewCurrency)),max=Math.max(1,...stats.flatMap(x=>[x.income,x.expense]))
  stats.forEach((x,i)=>{const row=el('div','','trend-row'),head=el('div','','trend-head');head.append(el('strong',periods[i].slice(5)+'/'+periods[i].slice(0,4)),el('span','In '+money(x.income)+' · Out '+money(x.expense)));row.append(head);for(const [label,v,color] of [['Income',x.income,'#479a76'],['Expenses',x.expense,'#c88b64']]){const bar=el('progress','');bar.max=max;bar.value=v;bar.style.setProperty('--color',color);bar.setAttribute('aria-label',label);row.append(bar)}trend.append(row)})
  renderPlans();renderCards();renderCategoryList();renderSharePlans();renderVaultStatus()
+}
+function rememberBankAlert(id){db.bankHandled=[...new Set([...(db.bankHandled||[]),id])].slice(-2000)}
+function renderBankReview(){
+ const panel=$('bankReview'),list=$('bankReviewList'),rows=db.bankReview||[];panel.hidden=!rows.length;list.replaceChildren();
+ for(const x of rows){
+  const a=el('div','','bank-review-item'),head=el('div','','bank-review-head');
+  head.append(el('strong',moneyFor(x.a,x.cur)),el('small',x.b+' · '+displayDate(x.d)));
+  a.append(head,el('p',x.reason==='deposit'?'Deposit detected: income or transfer from your own wallet?':x.reason==='outgoing'?'Outgoing payment: expense or transfer to your own wallet?':'Possible SMS / notification duplicate: '+x.s,'muted'));
+  const actions=el('div','','bank-review-actions');
+  function action(label,kind){const b=el('button',label);b.type='button';b.onclick=()=>{
+   const incoming=x.reason==='deposit'&&kind==='transfer';
+   edit({...x,kind,b:incoming?'Cash':x.b,to:incoming?x.b:x.b==='BOG'?'TBC':'BOG'},kind==='transfer'?'Choose the source and destination wallets before saving.':'Confirm this transaction before saving.');
+   reviewId=x.id;remove.hidden=true;
+  };actions.append(b)}
+  if(x.reason==='deposit'){action('Record income','income');action('Record transfer','transfer')}
+  else if(x.reason==='outgoing'){action('Record expense','expense');action('Record transfer','transfer')}
+  else action('Record separate expense','expense');
+  const dismiss=el('button','Dismiss');dismiss.type='button';dismiss.onclick=async()=>{if(!confirm('Dismiss this alert without adding a transaction?'))return;rememberBankAlert(x.id);db.bankReview=db.bankReview.filter(y=>y.id!==x.id);if(await persist())render()};actions.append(dismiss);a.append(actions);list.append(a);
+ }
 }
 $('openingWallet').onchange=$('openingCurrency').onchange=()=>{$('openingAmount').value=((db.opening?.[$('openingWallet').value+':'+$('openingCurrency').value]||0)/100).toFixed(2)}
 $('openingForm').onsubmit=async e=>{e.preventDefault();const raw=$('openingAmount').value.trim().replace(',','.');if(!/^-?\d{1,8}(\.\d{1,2})?$/.test(raw))return alert('Enter a valid balance.');db.opening??={};db.opening[$('openingWallet').value+':'+$('openingCurrency').value]=Math.round(Number(raw)*100);if(await persist())render()}
@@ -518,15 +541,8 @@ async function androidSync(){
  try{
  const r=await nativeRequest('pull',owner);
  if(user.id!==owner||main.hidden||busy||unsynced||readDraft()||document.querySelector('dialog[open]')||navigator.onLine===false)return;
- const existing=new Set(db.items.map(x=>x.id)),ids=[],items=[];
- for(const e of r.events||[]){
- const x=normalizeAndroidEvent(e,start);if(!x)continue;
- if(existing.has(x.id)){ids.push(e.id);continue}
- const twin=[...db.items,...items].find(y=>y.source?.startsWith('android-')&&y.source!==x.source&&y.b===x.b&&y.cur===x.cur&&y.a===x.a&&y.s===x.s&&Math.abs(y.capturedAt-x.capturedAt)<90000);
- if(twin){ids.push(e.id);continue}
- x.c=suggest(x.s,'');items.push(x);ids.push(e.id);existing.add(x.id);
- }
- if(items.length){const next={...db,items:[...items,...db.items]};if(new TextEncoder().encode(JSON.stringify(next)).length>1350000)return;db=next;if(!await persist()||unsynced)return;render();}
+ const {next,ids,changed}=mergeAndroidEvents(db,r.events||[],start,suggest);
+ if(changed){if(new TextEncoder().encode(JSON.stringify(next)).length>1350000)return;db=next;if(!await persist()||unsynced)return;render();}
  if(ids.length&&!unsynced&&user.id===owner)await nativeRequest('ack',owner,{ids});
  }catch{/* Keep pending alerts for retry. */}finally{androidPolling=false}
 }

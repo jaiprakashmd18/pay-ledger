@@ -153,6 +153,12 @@ const test = new Function(...Object.keys(ctx), 'return (async()=>{'+src+`
  $('palette').value='ocean';$('palette').onchange()
  assert.equal(document.documentElement.dataset.palette,'ocean')
  $('palette').value='forest';$('palette').onchange()
+ db.bankAlerts={'BOG:GEL':{cents:1700,capturedAt:Date.now()}}
+ db.bankReview=[{id:'android:test',b:'BOG',cur:'GEL',a:500,d:current,s:'Bank deposit',kind:'expense',reason:'deposit',source:'android-sms',capturedAt:Date.now()}]
+ render();assert.match($('walletCards').textContent,/Last reported bank balance/);assert.equal($('bankReview').hidden,false)
+ $('bankReviewList').querySelector('button').click();assert.equal($('transactionKind').value,'income');assert.equal(remove.hidden,true)
+ await payment.onsubmit({preventDefault(){}})
+ assert.equal(db.items[0].kind,'income');assert.equal(db.bankReview.length,0);assert.equal($('bankReview').hidden,true)
  console.log('DOM tests passed: calendar, search, custom categories, card tags, salary, allowance, appearance and legacy flows')
  })()`)
 await test(...Object.values(ctx))

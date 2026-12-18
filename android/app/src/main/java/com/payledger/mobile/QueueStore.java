@@ -9,9 +9,9 @@ import org.json.*;
 final class QueueStore {
  static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("private_capture",Context.MODE_PRIVATE);}
  static String owner(Context c){return prefs(c).getString("owner","");}
- static boolean enabled(Context c){return prefs(c).getBoolean("enabled",false);}
+ static boolean enabled(Context c){return prefs(c).getBoolean("enabled",false)&&prefs(c).getInt("captureSchema",0)==2;}
  static synchronized void bind(Context c,String owner){if(!owner.equals(owner(c)))prefs(c).edit().putString("owner",owner).putBoolean("enabled",false).commit();}
- static synchronized void enable(Context c,boolean value){prefs(c).edit().putBoolean("enabled",value).commit();}
+ static synchronized void enable(Context c,boolean value){prefs(c).edit().putBoolean("enabled",value).putInt("captureSchema",2).commit();}
  static SecretKey key() throws Exception {
   KeyStore store=KeyStore.getInstance("AndroidKeyStore");store.load(null);
   if(!store.containsAlias("payledger_capture")){KeyGenerator kg=KeyGenerator.getInstance("AES","AndroidKeyStore");kg.init(new KeyGenParameterSpec.Builder("payledger_capture",KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());return kg.generateKey();}
