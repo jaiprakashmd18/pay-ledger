@@ -14,5 +14,15 @@ public class BankParserTest {
   assertNull(BankParser.parse("com.google.android.apps.messaging","4444","Payment declined 7.50 GEL"));
   assertNull(BankParser.parse("unrelated","4444","Payment 7.50 GEL"));
  }
+ @Test public void structuredSms(){
+  // Synthetic fixture: no original card identifier or balance is retained.
+  String message="Purchase: GEL3.45\nCard:***1234\nSample Market\nBalance: GEL99.99, USD0.00\nyou received: 2.00 PLUS\nTotal: 8.40 PLUS\n18.12.2026";
+  BankParser.Payment p=BankParser.parse("com.google.android.apps.messaging","4444",message);
+  assertNotNull(p);assertEquals("BOG",p.bank());assertEquals("GEL",p.cur());assertEquals(345,p.cents());assertEquals("Sample Market",p.merchant());
+  assertEquals("TBC",BankParser.parse("com.google.android.apps.messaging","TBC",message).bank());
+  assertNull(BankParser.parse("com.google.android.apps.messaging","4444",message+"\nVerification code 123456"));
+  assertNull(BankParser.parse("com.google.android.apps.messaging","4444",message.replace("you received: 2.00 PLUS","you received: GEL2.00")));
+  assertNull(BankParser.parse("com.google.android.apps.messaging","4444",message.replace("Purchase:", "Refund:")));
+ }
  @Test public void safety(){assertNull(BankParser.parse("unrelated","BOG","Payment 12 GEL"));assertNull(BankParser.parse("ge.bog.mobilebank","BOG","OTP code 12345 payment 12 GEL"));assertNull(BankParser.parse("ge.bog.mobilebank","BOG","Payment 12 GEL balance 80 GEL"));assertNull(BankParser.parse("ge.bog.mobilebank","BOG","Payment declined 12 GEL"));}
 }
