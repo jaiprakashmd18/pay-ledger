@@ -68,6 +68,8 @@ const test = new Function(...Object.keys(ctx), 'return (async()=>{'+src+`
  assert.equal(document.documentElement.dataset.theme,'light')
  page('wallets')
  assert.equal($('walletsPage').hidden,false)
+ assert.ok(!$('walletsPage').textContent.includes('Bank connections'))
+ assert.ok($('walletsPage').textContent.includes('Apple Pay tracking'))
  assert.equal($('homePage').hidden,true)
  $('openingWallet').value='Cash';$('openingCurrency').value='GEL';$('openingAmount').value='100'
  await $('openingForm').onsubmit({preventDefault(){}})
