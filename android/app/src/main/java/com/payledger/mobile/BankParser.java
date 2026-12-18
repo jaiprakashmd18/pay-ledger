@@ -5,14 +5,14 @@ import java.math.BigDecimal;
 final class BankParser {
  static final Pattern AMOUNT=Pattern.compile("(?iu)(?<![\\p{L}\\d])(?:(GEL|USD|EUR|GBP|₾|\\$|€|£|ლარი)\\s*(\\d+(?:[.,]\\d{1,2})?)|(\\d+(?:[.,]\\d{1,2})?)\\s*(GEL|USD|EUR|GBP|₾|\\$|€|£|ლარი))(?![\\p{L}\\d])");
  static final Pattern PAYMENT=Pattern.compile("(?iu)\\b(payment|purchase|paid|spent|charged|card transaction)\\b|გადახდ|შეძენ");
- static final Pattern REJECT=Pattern.compile("(?iu)\\b(otp|verification|code|password|declined|failed|refund|credited|received|transfer|cashback|balance|reversed|cancelled)\\b|კოდი|პაროლი|უარყოფ|დაბრუნ|ჩარიცხვ|გადარიცხვ|ნაშთი");
+ static final Pattern REJECT=Pattern.compile("(?iu)\\b(otp|verification|code|password|declined|failed|refund|credited|received|transfer|cashback|balance|reversed|cancelled|canceled|earned|reward|rewards|pending|unsuccessful|insufficient|not enough funds|buy order|sell order)\\b|კოდი|პაროლი|უარყოფ|დაბრუნ|ჩარიცხვ|გადარიცხვ|ნაშთი");
  static String bank(String pkg,String title){
   if(pkg.equals("ge.bog.mobilebank"))return "BOG";
   if(pkg.equals("com.icomvision.bsc.tbc"))return "TBC";
   if(!pkg.equals("com.google.android.apps.messaging")&&!pkg.equals("com.samsung.android.messaging")&&!pkg.equals("com.android.mms"))return null;
   String sender=title.trim().toLowerCase(Locale.ROOT);
   if(sender.equals("4444")||sender.equals("bog")||sender.equals("bank of georgia")||sender.equals("საქართველოს ბანკი"))return "BOG";
-  if(sender.equals("tbc")||sender.equals("tbc bank")||sender.equals("თიბისი ბანკი"))return "TBC";
+  if(sender.equals("tbc")||sender.equals("tbc sms")||sender.equals("tbc bank")||sender.equals("თიბისი ბანკი"))return "TBC";
   return null;
  }
  static String currency(String s){switch(s.toUpperCase(Locale.ROOT)){case "₾":case "ლარი":return "GEL";case "$":return "USD";case "€":return "EUR";case "£":return "GBP";default:return s.toUpperCase(Locale.ROOT);}}

@@ -28,5 +28,16 @@ public class BankParserTest {
   assertNull(BankParser.parse("com.google.android.apps.messaging","4444",message.replace("you received: 2.00 PLUS","you received: GEL2.00")));
   assertNull(BankParser.parse("com.google.android.apps.messaging","4444",message.replace("Purchase:", "Refund:")));
  }
+ @Test public void tbcSmsSenderAndNonExpenses(){
+  BankParser.Payment p=BankParser.parse("com.google.android.apps.messaging","TBC SMS","Purchase 9.20 GEL at Sample Market");
+  assertNotNull(p);assertEquals("TBC",p.bank());assertEquals(920,p.cents());assertEquals("Sample Market",p.merchant());
+  assertNull(BankParser.parse("com.google.android.apps.messaging","TBC SMS","Code: 000000\n2.00 USD payment ***1234 at Sample Streaming"));
+  assertNull(BankParser.parse("com.google.android.apps.messaging","TBC SMS","2.00 USD was declined.\nNot enough funds.\nSample Streaming"));
+  assertNull(BankParser.parse("com.google.android.apps.messaging","TBC SMS","Payment 25.00 GEL. Not enough funds."));
+  assertNull(BankParser.parse("com.google.android.apps.messaging","TBC SMS","You've earned 0.01 GEL on your card transaction within Sample Market"));
+  assertNull(BankParser.parse("com.google.android.apps.messaging","TBC SMS","Sample buy order has been executed successfully."));
+  assertNull(BankParser.parse("com.google.android.apps.messaging","TBC SMS","Payment 12.00 GEL pending"));
+  assertNull(BankParser.parse("com.google.android.apps.messaging","TBC SMS OTHER","Purchase 9.20 GEL"));
+ }
  @Test public void safety(){assertNull(BankParser.parse("unrelated","BOG","Payment 12 GEL"));assertNull(BankParser.parse("ge.bog.mobilebank","BOG","OTP code 12345 payment 12 GEL"));assertNull(BankParser.parse("ge.bog.mobilebank","BOG","Payment 12 GEL balance 80 GEL"));assertNull(BankParser.parse("ge.bog.mobilebank","BOG","Payment declined 12 GEL"));}
 }
