@@ -72,7 +72,7 @@ final class BankParser {
    }
    if(!kind.equals("expense")&&!sawBalance)return null;
    long n=cents(amount);if(n<=0||n>100000000)return null;
-   return new Payment(bank,cur(amount),n,merchant,source,kind,bank.equals("BOG")&&source.equals("android-sms")?Map.copyOf(balances):Map.of());
+   return new Payment(bank,cur(amount),n,merchant,source,kind,bank.equals("BOG")&&source.equals("android-sms")?java.util.Collections.unmodifiableMap(new HashMap<>(balances)):java.util.Collections.emptyMap());
   }catch(Exception e){return null;}
  }
  static Payment parse(String pkg,String title,String body){
@@ -90,7 +90,7 @@ final class BankParser {
    String merchant="Bank payment";
    Matcher shop=Pattern.compile("(?iu)(?:merchant:|ობიექტი:|\\bat\\s+)([^;\\n,]{2,60})").matcher(body);
    if(shop.find()){String candidate=shop.group(1).trim();if(candidate.matches("[\\p{L}\\p{M} .&'_-]{2,60}")&&!REJECT.matcher(candidate).find())merchant=candidate;}
-   return new Payment(bank,cur,cents,merchant,source,"expense",Map.of());
+   return new Payment(bank,cur,cents,merchant,source,"expense",java.util.Collections.emptyMap());
   }catch(Exception e){return null;}
  }
 }
