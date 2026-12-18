@@ -4,5 +4,15 @@ import static org.junit.Assert.*;
 public class BankParserTest {
  @Test public void payment(){BankParser.Payment p=BankParser.parse("ge.bog.mobilebank","BOG","Card payment 12.50 GEL at Carrefour");assertNotNull(p);assertEquals(1250,p.cents());assertEquals("Carrefour",p.merchant());}
  @Test public void sms(){assertEquals("TBC",BankParser.parse("com.google.android.apps.messaging","TBC","Purchase 9,20 GEL").bank());}
+ @Test public void bankSmsSenders(){
+  BankParser.Payment bog=BankParser.parse("com.google.android.apps.messaging","4444","Payment 7.50 GEL at Carrefour");
+  assertNotNull(bog);assertEquals("BOG",bog.bank());assertEquals(750,bog.cents());assertEquals("android-sms",bog.source());
+  BankParser.Payment tbc=BankParser.parse("com.samsung.android.messaging","TBC","Purchase 12,30 GEL at Spar");
+  assertNotNull(tbc);assertEquals("TBC",tbc.bank());assertEquals(1230,tbc.cents());assertEquals("android-sms",tbc.source());
+  assertNull(BankParser.parse("com.google.android.apps.messaging","14444","Payment 7.50 GEL"));
+  assertNull(BankParser.parse("com.google.android.apps.messaging","4444","Verification code 1234"));
+  assertNull(BankParser.parse("com.google.android.apps.messaging","4444","Payment declined 7.50 GEL"));
+  assertNull(BankParser.parse("unrelated","4444","Payment 7.50 GEL"));
+ }
  @Test public void safety(){assertNull(BankParser.parse("unrelated","BOG","Payment 12 GEL"));assertNull(BankParser.parse("ge.bog.mobilebank","BOG","OTP code 12345 payment 12 GEL"));assertNull(BankParser.parse("ge.bog.mobilebank","BOG","Payment 12 GEL balance 80 GEL"));assertNull(BankParser.parse("ge.bog.mobilebank","BOG","Payment declined 12 GEL"));}
 }

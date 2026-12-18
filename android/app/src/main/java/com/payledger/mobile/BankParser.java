@@ -11,7 +11,7 @@ final class BankParser {
   if(pkg.equals("com.icomvision.bsc.tbc"))return "TBC";
   if(!pkg.equals("com.google.android.apps.messaging")&&!pkg.equals("com.samsung.android.messaging")&&!pkg.equals("com.android.mms"))return null;
   String sender=title.trim().toLowerCase(Locale.ROOT);
-  if(sender.equals("bog")||sender.equals("bank of georgia")||sender.equals("საქართველოს ბანკი"))return "BOG";
+  if(sender.equals("4444")||sender.equals("bog")||sender.equals("bank of georgia")||sender.equals("საქართველოს ბანკი"))return "BOG";
   if(sender.equals("tbc")||sender.equals("tbc bank")||sender.equals("თიბისი ბანკი"))return "TBC";
   return null;
  }
