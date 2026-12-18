@@ -37,9 +37,9 @@ process.env.SUPABASE_PUBLISHABLE_KEY='sb_secret_fake'
 config({},res)
 assert.equal(res.code,503)
 process.env.SUPABASE_PUBLISHABLE_KEY='sb_publishable_fake'
-process.env.GEMINI_API_KEY='private-test'
+process.env.ANTHROPIC_API_KEY='private-test'
 config({},res)
-assert.deepEqual(res.body,{url:process.env.SUPABASE_URL,key:'sb_publishable_fake',ai:true})
+assert.deepEqual(res.body,{url:process.env.SUPABASE_URL,key:'sb_publishable_fake',ai:true,passkeys:false})
 await category({headers:{},method:'POST'},res)
 assert.equal(res.code,401)
 console.log('Passed public configuration checks and unauthenticated AI rejection')

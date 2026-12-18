@@ -3,11 +3,12 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import * as dates from './dates.js'
 import * as currencies from './currencies.js'
+import * as finance from './finance.js'
 const w = new Window({url:'https://pay-ledger-rosy.vercel.app/' , settings:{disableJavaScriptEvaluation:true,disableJavaScriptFileLoading:true,disableCSSFileLoading:true}})
 const d = w.document
 d.write(readFileSync('public/index.html','utf8').replace('<script src="/app.js" defer></script>',''))
 const src=readFileSync('app.js','utf8').replace(/^import .*\n/gm,'').split('startSession().catch')[0]
-const ctx={document:d,window:w,location:w.location,history:w.history,localStorage:w.localStorage,matchMedia:w.matchMedia.bind(w),Option:class {constructor(label,value){const o=d.createElement('option');o.textContent=label;o.value=value;return o}},...dates,...currencies,assert}
+const ctx={document:d,window:w,location:w.location,history:w.history,localStorage:w.localStorage,matchMedia:w.matchMedia.bind(w),Option:class {constructor(label,value){const o=d.createElement('option');o.textContent=label;o.value=value;return o}},...dates,...currencies,...finance,assert}
 const test = new Function(...Object.keys(ctx), 'return (async()=>{'+src+`
  const current=today()
  db={items:[
@@ -65,6 +66,29 @@ const test = new Function(...Object.keys(ctx), 'return (async()=>{'+src+`
  assert.equal(localStorage.getItem('pay-ledger-theme'),'dark')
  setTheme('light')
  assert.equal(document.documentElement.dataset.theme,'light')
+ page('wallets')
+ assert.equal($('walletsPage').hidden,false)
+ assert.equal($('homePage').hidden,true)
+ $('openingWallet').value='Cash';$('openingCurrency').value='GEL';$('openingAmount').value='100'
+ await $('openingForm').onsubmit({preventDefault(){}})
+ assert.equal(db.opening['Cash:GEL'],10000)
+ edit({b:'Cash',cur:'GEL',d:current,a:5000,s:'Salary',kind:'income'})
+ await payment.onsubmit({preventDefault(){}})
+ assert.equal(db.items[0].kind,'income')
+ assert.equal($('incomeTotal').textContent,'₾50.00')
+ edit({b:'Cash',to:'TBC',cur:'GEL',d:current,a:1000,kind:'transfer'})
+ await payment.onsubmit({preventDefault(){}})
+ assert.equal(db.items[0].kind,'transfer')
+ assert.equal(walletBalance(db.items,'Cash','GEL',db.opening['Cash:GEL']),14000)
+ assert.equal($('total').textContent,'₾2.00')
+ page('analytics')
+ editPlan()
+ $('planName').value='Travel';$('planAmount').value='100';$('planPaid').value='10'
+ await $('planForm').onsubmit({preventDefault(){}})
+ assert.equal(db.plans.length,1)
+ assert.equal(db.plans[0].paid,1000)
+ assert.ok($('plans').textContent.includes('Travel'))
+ assert.equal($('planDialog').open,false)
  console.log('DOM tests passed: dates, four currency views, separate budgets, legacy Wallet links, prompt selection, theme')
  })()`)
 await test(...Object.values(ctx))

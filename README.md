@@ -1,14 +1,15 @@
-# Tap Ledger
+# Pay Ledger 2.0
 
-Vercel frontend and functions with Supabase email authentication and private PostgreSQL ledgers. Each user gets one ledger. The existing ChatGPT Sites deployment remains separate. No prior records are automatically copied.
+Vercel + Supabase, private per-user JSON ledgers with row-level security and optimistic revision checks. Existing expense records default to GEL and do not need migration. Apple Pay #BOG/ and #TBC/ links continue to work. No bank credentials are collected.
 
-## Provisioning
-
-1. Create a dedicated Supabase project. Apply supabase/migrations/202612180001_ledgers.sql once. Keep email confirmation enabled and set the Auth site URL and allowed redirect URLs to the actual deployment origins.
-2. In Vercel set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (sb_publishable_ prefix) for the intended environments. Never assign a privileged key. Optional GEMINI_API_KEY and GEMINI_MODEL enable manual merchant classification. The key stays on the server. Use a restricted key and set a quota before enabling.
-3. Build with npm ci and npm run build. The root vercel.json serves dist and api. Redeploy after changing configuration. Test two email accounts, sign out between them and verify that only each account’s own records appear.
-4. Open Apple Pay setup on the deployed domain and use the new templates for BOG and TBC. A Shortcut opens the confirmation form. Confirm to save. The app defaults to GEL. Users can select USD, EUR or GBP. Currency totals and monthly limits are independent, with no automatic conversion. The app does not verify bank approval. Tracking begins on 18 December 2026 in Tbilisi. Only the sample button opens test mode.
+## Setup
+- Existing Supabase migration must remain applied. Maintain email confirmation and redirect URLs.
+- Server-only Vercel secret `ANTHROPIC_API_KEY` enables Claude. Optional `CLAUDE_MODEL` defaults to claude-haiku-4-5-20251001. `CLAUDE_ALLOWED_EMAILS` is comma-separated, default jaiprakashmdofficial@gmail.com. Only confirmed, explicitly allowed accounts can call Claude. Set a workspace spend limit with Anthropic before enabling; instance-local throttling is not a distributed billing limit. Never put the key in client-side code, repository, logs or public variables. Claude receives only an explicitly approved merchant, selected receipt, or question + aggregate monthly data. Redeploy after setting env variables.
+- Optional passkeys require enabling passkey authentication in Supabase Auth (relying party ID pay-ledger-rosy.vercel.app, matching HTTPS origin), then setting `PASSKEYS_ENABLED=true` in Vercel. Test real device registration and login before rolling out.
+- Bank data connections are unconnected until a registered Open Banking integration and consent are provisioned. Use manual opening balances, transaction entry, or Apple Pay capture meanwhile. Bank balances are not verified.
+- NBG public reference rates display on request. No rates are fabricated when the server is unavailable.
+- Offline editing is limited to the open authenticated tab, stored only in memory, and synchronizes on reconnect using revision checks. Closing/reloading loses unsynced changes. No sensitive ledger data is persisted locally.
+- Excel-compatible SpreadsheetML (.xml), CSV, and print-to-PDF reports; transaction types and currencies retained. Plans track progress separately, not actual transfers. Recurring detection is a suggestion, not automatic posting or background notifications.
 
 ## Validation
-
-With Node 24 run npm test for isolated in-memory PostgreSQL policy tests, date and currency validation, simulated UI tests, recovery and server configuration checks. These tests simulate Supabase auth.uid(). Real email delivery, hosted login and iPhone automations require configured services.
+Node 24: npm ci && npm test && npm run build. Tests cover isolated database access policies, recovery, legacy dates/currencies/shortcuts, income/transfer totals, validation, exports and DOM interactions. Real bank API access, passkeys, Claude billing and iPhone automation require configured services.
