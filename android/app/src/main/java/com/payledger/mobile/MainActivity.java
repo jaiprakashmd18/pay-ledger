@@ -15,15 +15,16 @@ public class MainActivity extends Activity {
  boolean access(){if(android.os.Build.VERSION.SDK_INT>=27)return getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this,BankListener.class));String s=Settings.Secure.getString(getContentResolver(),"enabled_notification_listeners");return s!=null&&java.util.Arrays.asList(s.split(":")).contains(new ComponentName(this,BankListener.class).flattenToString());}
  @Override public void onCreate(Bundle b){super.onCreate(b);web=new WebView(this);setContentView(web);
   web.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
-  web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+  web.getSettings().setJavaScriptEnabled(true);web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" PayLedgerAndroid/1.0.1");CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);web.setWebChromeClient(new WebChromeClient());web.getSettings().setDomStorageEnabled(true);web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();if("https".equals(u.getScheme())&&"pay-ledger-rosy.vercel.app".equals(u.getHost())&&u.getPort()==-1)return false;if(r.isForMainFrame()&&r.hasGesture()&&("https".equals(u.getScheme())||"mailto".equals(u.getScheme())))try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}return true;}});
-  if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))WebViewCompat.addWebMessageListener(web,"PayLedgerNative",Collections.singleton(ORIGIN),(v,message,origin,main,reply)->{if(main&&ORIGIN.equals(origin.toString()))handle(message.getData(),reply);});
+  if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))WebViewCompat.addWebMessageListener(web,"PayLedgerNative",Collections.singleton(ORIGIN),(v,message,origin,main,reply)->{if(main&&"https".equals(origin.getScheme())&&"pay-ledger-rosy.vercel.app".equals(origin.getHost())&&(origin.getPort()==-1||origin.getPort()==443))handle(message.getData(),reply);});
   web.loadUrl(ORIGIN+"/");
  }
  void handle(String raw,JavaScriptReplyProxy reply){
   JSONObject out=new JSONObject();try{
    JSONObject q=new JSONObject(raw);out.put("requestId",q.getString("requestId"));String action=q.getString("action"),owner=q.optString("owner");
-   if(action.equals("unbind")){QueueStore.bind(this,"");}
+   if(action.equals("openBrowser")){startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ORIGIN+"/")));}
+   else if(action.equals("unbind")){QueueStore.bind(this,"");}
    else if(action.equals("bind")){if(!owner.matches("[0-9a-fA-F-]{36}"))throw new Exception();QueueStore.bind(this,owner);}
    else{
     if(owner.isEmpty()||!owner.equals(QueueStore.owner(this)))throw new Exception();

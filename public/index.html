@@ -8,7 +8,7 @@
 <label>Password<input id="password" type=password required autocomplete=current-password></label>
 <div class=auth-actions><button class=primary id=enter>Sign in</button><button id=join>Create account</button></div>
 <div class=auth-links><button type=button id=forgot>Forgot password?</button> <button type=button id=resend>Resend verification</button></div>
-<button type=button id=passkeyLogin class=setup-launch hidden>Sign in with passkey</button><p><button type=button id=openSetup class=setup-launch>Apple Pay setup</button></p><p id=notice role=status style="margin-top:14px"></p></form>
+<div id=androidLoginHelp hidden><p class=muted>Use the same email and password as the website. For password recovery, start in Chrome.</p><button type=button id=androidBrowser>Open website in browser</button></div><button type=button id=passkeyLogin class=setup-launch hidden>Sign in with passkey</button><p><button type=button id=openSetup class=setup-launch>Apple Pay setup</button></p><p id=notice role=status style="margin-top:14px"></p></form>
 <form id="reset" hidden>
 <div class=auth-brand><strong><i>₾</i> Pay Ledger</strong><button type=button class=theme-toggle aria-label="Switch theme"><span class=theme-icon></span><span class=theme-label>Theme</span></button></div><h2 style="margin-top:20px">Set a new password</h2>
 <label>New password<input type=password id=newPass minlength=8 required autocomplete=new-password></label>

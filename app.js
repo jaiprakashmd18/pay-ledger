@@ -16,6 +16,8 @@ const main=document.querySelector('main'),loading=$('loading');
 let client,user,aiReady=false,passkeysReady=false,unsynced=false,activePage='home'
 let selectedDay='',receiptDraft='',receiptBusy=false,receiptGeneration=0,editingCard='',vault=null,vaultMode='enable'
 const login=$('login'),notice=$('notice')
+const androidApp=Boolean(window.PayLedgerNative)||/PayLedgerAndroid\//.test(navigator.userAgent||'');
+let authBusy=false;
 const currency=$('currency'),budgetDialog=$('budgetDialog')
 function setTheme(theme){
  document.documentElement.dataset.theme=theme;
@@ -71,10 +73,11 @@ async function persist(){
  finally{busy=false;main.inert=false;document.querySelectorAll('dialog').forEach(d=>d.inert=false)}
 }
 async function startSession(){
- const r=await fetch('/api/config',{cache:'no-store'})
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),15000);
+ let r;try{r=await fetch('/api/config',{cache:'no-store',signal:controller.signal})}finally{clearTimeout(timer)}
  if(!r.ok)throw Error()
  const config=await r.json()
- client=createClient(config.url,config.key,{auth:{flowType:'pkce',detectSessionInUrl:false}})
+ client=createClient(config.url,config.key,{auth:{flowType:'pkce',detectSessionInUrl:false,persistSession:true,autoRefreshToken:true}})
  aiReady=config.ai;passkeysReady=config.passkeys===true; $('ai').hidden=!aiReady; $('askClaude').disabled=!aiReady;$('scanReceipt').disabled=!aiReady; $('claudeStatus').textContent=aiReady?'Claude is configured. Access may be restricted by the owner.':'Claude needs a server API key. Contact the owner.'; $('passkeyLogin').hidden=!passkeysReady||!window.PublicKeyCredential;$('passkeyRegister').hidden=!passkeysReady||!window.PublicKeyCredential; if(passkeysReady)$('passkeyStatus').textContent='Register a supported passkey on this device.'
  client.auth.onAuthStateChange((event,session)=>{
   if(user&&session?.user.id!==user.id){main.hidden=true;if(window.PayLedgerNative)nativeRequest('unbind').finally(()=>location.replace('/')).catch(()=>{});else location.replace('/')}
@@ -119,6 +122,12 @@ $('reset').onsubmit=async e=>{
  finally{$('reset').inert=false}
 }
 async function emailLink(recover){
+ if(!client||authBusy)return;
+ if(androidApp&&recover){
+  notice.textContent='Password recovery must start in Chrome. Open pay-ledger-rosy.vercel.app in Chrome, request a fresh reset link there, then return to this app and sign in with the new password.';
+  if(window.PayLedgerNative)await nativeRequest('openBrowser').catch(()=>{});
+  return;
+ }
  const email=$('email').value.trim().toLowerCase()
  if(!$('email').reportValidity())return
  login.inert=true;notice.textContent='Requesting link…'
@@ -134,17 +143,25 @@ $('forgot').onclick=()=>emailLink(true)
 $('resend').onclick=()=>emailLink(false)
 login.onsubmit=async e=>{
  e.preventDefault()
+ if(!client||authBusy)return;
  const signup=e.submitter===$('join')
  const values={email:$('email').value.trim().toLowerCase(),password:$('password').value}
  if(signup&&values.password.length<8){notice.textContent='Use at least 8 characters for a new account.';return}
- login.inert=true;notice.textContent='Please wait…'
+ authBusy=true;login.inert=true;$('enter').disabled=$('join').disabled=true;notice.textContent='Please wait…'
  try{
  const {data,error}=signup?await client.auth.signUp({...values,options:{emailRedirectTo:location.origin+'/'}}):await client.auth.signInWithPassword(values)
  if(error)throw error
  if(!data.session){notice.textContent='Check your email to confirm your account, then sign in.';return}
- login.hidden=true;location.reload()
- }catch(err){notice.textContent=err.code==='invalid_credentials'?'Email or password did not match. Check the email you registered with or use Forgot password?':err.message||'Sign-in failed.'}
- finally{login.inert=false;$('password').value=''}
+ if(androidApp){
+  // The session returned by the authenticated request is already valid. Do not reload
+  // the WebView before opening the ledger (a reload can lose a just-saved session).
+  user=data.session.user;login.hidden=true;loading.hidden=false;notice.textContent='';
+  await init();
+ }else{login.hidden=true;location.reload()}
+ }catch(err){
+  notice.textContent=err.code==='invalid_credentials'?'Email or password did not match. Check the registered email or use Forgot password.':err.code==='email_not_confirmed'?'Confirm your email before signing in. Use Resend verification if needed.':err.status===429?'Too many attempts. Wait a moment before retrying.':/fetch|network|timeout/i.test(err.message||'')?'Cannot reach the account service. Check your internet connection and retry.':err.message||'Sign-in failed.';
+ }
+ finally{authBusy=false;login.inert=false;$('enter').disabled=$('join').disabled=false;$('password').value=''}
 }
 $('logout').onclick=logout
 $('ai').onclick=async()=>{
@@ -473,7 +490,8 @@ $('vaultDownload').onclick=()=>{const packet=readDraft();if(packet)download(JSON
 $('vaultClose').onclick=()=>{$('vaultPass').value='';$('vaultDialog').close()};$('vaultDialog').addEventListener('close',()=>{$('vaultPass').value=''})
 $('vaultDiscard').onclick=()=>{if(!confirm('Permanently delete this local encrypted draft? Cloud records are unchanged.'))return;clearEncryptedDraft();vault=null;$('vaultDialog').close();renderVaultStatus()};
 $('vaultForm').onsubmit=async e=>{e.preventDefault();if(!user)return;const pass=$('vaultPass').value;$('vaultForm').inert=true;try{if(vaultMode==='recover'){const packet=readDraft();if(!packet)throw Error('Draft unavailable.');const r=await openVault(pass,user.id,packet);if(r.payload.revision!==revision)throw Error('Cloud ledger changed. Draft kept encrypted to avoid overwriting newer records.');if(!Array.isArray(r.payload.contents?.items)||!r.payload.contents?.limits)throw Error('Invalid draft.');vault=r.vault;db=r.payload.contents;unsynced=true;render();showOffline();$('vaultDialog').close();if(navigator.onLine!==false)await syncPending()}else{vault=await deriveVault(pass);if(unsynced)await storeEncryptedDraft();$('vaultDialog').close()}renderVaultStatus()}catch(err){$('vaultError').textContent=err.message||'Unable to decrypt this draft.'}finally{$('vaultPass').value='';$('vaultForm').inert=false}};
-startSession().catch(()=>{loading.hidden=false;loading.textContent='Account service unavailable. Check your connection or contact the ledger owner.'})
+if(androidApp){$('androidLoginHelp').hidden=false;$('androidBrowser').onclick=async()=>{if(window.PayLedgerNative)await nativeRequest('openBrowser').catch(()=>{notice.textContent='Open pay-ledger-rosy.vercel.app manually in Chrome.'});else notice.textContent='Open pay-ledger-rosy.vercel.app manually in Chrome.'}}
+startSession().catch(()=>{loading.hidden=false;loading.replaceChildren(document.createTextNode('Account service unavailable. Check your connection. '));const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.onclick=()=>location.reload();loading.append(retry)})
 
 
 let androidPolling=false,androidBound=false;
