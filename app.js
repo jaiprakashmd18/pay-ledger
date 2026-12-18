@@ -157,6 +157,9 @@ $('ai').onclick=async()=>{
  finally{$('ai').disabled=false}
 }
 month.min=start.slice(0,7);month.value=today().slice(0,7);
+const monthNames=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function renderMonthControl(){const [y,m]=month.value.split('-');$('monthLabel').textContent=monthNames[Number(m)-1]+' '+y;$('monthPicker').setAttribute('aria-label','Choose month, '+$('monthLabel').textContent);$('prevMonth').disabled=month.value<=month.min;$('nextMonth').disabled=month.value>='9999-12';$('currentMonth').hidden=month.value===today().slice(0,7)}
+renderMonthControl();
 $('todayLabel').textContent='Today · '+displayDate(today());
 day.oninput=()=>{day.value=formatDateInput(day.value);day.setCustomValidity('')};
 const seeds={Groceries:'carrefour spar nikora goodwill fresco vegetables milk eggs bread groceries fruit meat',Dining:'wolt glovo restaurant cafe coffee pizza lunch burger dinner mcdonalds',Transport:'bolt taxi metro bus transport petrol fuel',Shopping:'zara clothing shoes temu mall',Health:'psp aversi pharmacy medicine',Bills:'magticom silknet internet rent utilities',Education:'seu tuition university books',Other:''};
@@ -180,7 +183,7 @@ $('total').textContent=money(total);$('limits').textContent=limit?money(Math.abs
 $('purchaseCount').textContent=String(all.length);$('averagePurchase').textContent=money(all.length?Math.round(total/all.length):0);
 $('todayLabel').textContent='Today · '+displayDate(today());
 const alert=$('budgetAlert');alert.hidden=!limit||total<limit*.8;alert.textContent=total>=limit?'Monthly spending limit reached.':'You have used '+Math.round(total/limit*100)+'% of your monthly budget.';const meter=$('budgetMeter');meter.hidden=!limit;meter.max=limit||1;meter.value=Math.min(total,limit||1);
-$('prevMonth').disabled=month.value<=month.min;$('currentMonth').hidden=month.value===today().slice(0,7);
+renderMonthControl();
 $('banks').innerHTML=wallets.map((b,i)=>{let value=sum(all.filter(x=>x.b===b)),color=['#df7c42','#078cb8','#629c7b'][i];return '<article style="--color:'+color+'"><div class="bank-name"><span class="dot"></span>'+(['BOG','TBC','Cash'][i])+'</div><div class="bank-value">'+money(value)+'</div><progress aria-label="'+b+' share of spending" max="'+(total||1)+'" value="'+value+'"></progress></article>'}).join('');
 list.replaceChildren();let rows=transactions.filter(x=>filter.selectedIndex===0||filter.value===x.b||filter.value==='note'&&!x.n||filter.value===kindOf(x)).sort((a,b)=>b.d.localeCompare(a.d)||String(b.id).localeCompare(String(a.id)));
 $('activityCount').textContent=rows.length+' of '+transactions.length+' transactions';
@@ -209,7 +212,7 @@ $('budgetClose').onclick=()=>budgetDialog.close();
 $('budgetForm').onsubmit=async e=>{e.preventDefault();const v=$('budgetAmount').value.trim();if(!cents(v)&&v!=='0'&&v!=='0.00')return $('budgetError').textContent='Enter a valid positive amount, or 0.';
  db.limits[budgetKey(month.value,viewCurrency)]=cents(v);if(!await persist())return;budgetDialog.close();render()};
 
-function edit(x={},msg='',demo=false){$('transactionKind').value=kindOf(x);$('destination').value=x.to||'TBC';updateKind();active=x.id;manual=!!active;test=demo;warn.textContent=msg;memo.value=x.n||'';shop.value=x.s||'';amt.value=x.a?(x.a/100).toFixed(2):'';day.setCustomValidity('');day.value=displayDate(x.d||(today().startsWith(month.value)?today():month.value===month.min?start:month.value+'-01'));bank.value=x.b||'BOG';currency.value=x.id||x.cur?currencyOf(x):viewCurrency;cat.value=x.c||suggest(shop.value,'');remove.hidden=!active;payment.querySelector('.primary').textContent=test?'Finish test':'Save transaction';editor.showModal()}
+function edit(x={},msg='',demo=false){$('transactionKind').value=kindOf(x);$('destination').value=x.to||'TBC';updateKind();active=x.id;manual=!!active;test=demo;updateKind();warn.textContent=msg;memo.value=x.n||'';shop.value=x.s||'';amt.value=x.a?(x.a/100).toFixed(2):'';day.setCustomValidity('');day.value=displayDate(x.d||(today().startsWith(month.value)?today():month.value===month.min?start:month.value+'-01'));bank.value=x.b||'BOG';currency.value=x.id||x.cur?currencyOf(x):viewCurrency;cat.value=x.c||suggest(shop.value,'');remove.hidden=!active;payment.querySelector('.primary').textContent=test?'Finish test':'Save transaction';editor.showModal()}
 cat.onchange=()=>manual=true;memo.oninput=shop.oninput=()=>{if(!manual)cat.value=suggest(shop.value,memo.value)};
 remove.onclick=async()=>{if(confirm('Delete this transaction?')){db.items=db.items.filter(x=>x.id!==active);if(!await persist())return;editor.close();render()}};
 payment.onsubmit=async e=>{e.preventDefault();if(test)return editor.close();let a=cents(amt.value),date=parseDisplayDate(day.value);if(!a||!date||date<start){warn.textContent='Enter a positive amount and a valid date on or after 18/12/2026.';if(!date||date<start){day.setCustomValidity('Enter a valid date in DD/MM/YYYY format, on or after 18/12/2026.');day.reportValidity()}return;}let kind=$('transactionKind').value,to=$('destination').value;if(kind==='transfer'&&to===bank.value){warn.textContent='Choose a different destination wallet.';return}let x={id:active||Date.now(),a,b:bank.value,cur:currency.value,s:shop.value.trim()||(kind==='income'?'Income':kind==='transfer'?'Wallet transfer':'Apple Pay'),n:memo.value.trim(),d:date,c:cat.value,kind,...(kind==='transfer'?{to}:{})};db.items=db.items.filter(y=>y.id!==active);db.items.unshift(x);if(!await persist())return;month.value=x.d.slice(0,7);viewCurrency=currencyOf(x);filter.selectedIndex=0;editor.close();render()};
@@ -255,7 +258,23 @@ if(location.hash==='#setup'){
 function download(data,type,filename){let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([data],{type}));link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000)}
 function backup(){download(csvReport(db.items,displayDate),'text/csv;charset=utf-8','PayLedger.csv')}
 
-month.onchange=()=>{if(!month.value||month.value<month.min)month.value=today().slice(0,7);render()};filter.onchange=render;
+let pickerYear=Number(month.value.slice(0,4));
+const minYear=Number(start.slice(0,4)),monthDialog=$('monthDialog');
+function renderMonthChoices(){
+ $('pickerYear').textContent=String(pickerYear);$('prevYear').disabled=pickerYear<=minYear;$('nextYear').disabled=pickerYear>=9999;
+ const target=$('monthChoices');target.replaceChildren();
+ for(let i=0;i<12;i++){
+  const v=String(pickerYear).padStart(4,'0')+'-'+String(i+1).padStart(2,'0'),b=document.createElement('button');
+  b.type='button';b.textContent=monthNames[i].slice(0,3);b.setAttribute('aria-label',monthNames[i]+' '+pickerYear);b.setAttribute('aria-pressed',String(v===month.value));b.disabled=v<month.min;
+  b.onclick=()=>{if(b.disabled)return;month.value=v;monthDialog.close();render()};target.append(b);
+ }
+}
+$('monthPicker').onclick=()=>{pickerYear=Number(month.value.slice(0,4));renderMonthChoices();monthDialog.showModal()};
+$('monthClose').onclick=()=>monthDialog.close();
+$('prevYear').onclick=()=>{if(pickerYear>minYear){pickerYear--;renderMonthChoices()}};
+$('nextYear').onclick=()=>{if(pickerYear<9999){pickerYear++;renderMonthChoices()}};
+$('monthToday').onclick=()=>{month.value=today().slice(0,7);monthDialog.close();render()};
+filter.onchange=render;
 $('prevMonth').onclick=()=>{if(month.value>month.min){month.value=shiftMonth(month.value,-1);render()}};
 $('nextMonth').onclick=()=>{if(month.value<'9999-12'){month.value=shiftMonth(month.value,1);render()}};
 $('currentMonth').onclick=()=>{month.value=today().slice(0,7);render()};
@@ -284,7 +303,7 @@ $('action5').onclick=()=>{guide.close()}
 $('action6').onclick=()=>{guide.close();tap(chosenBank+'/12.50/Test',true)}
 function updateKind(){
  const k=$('transactionKind').value;$('destinationLabel').hidden=k!=='transfer';$('categoryLabel').hidden=k!=='expense';document.querySelector('.category-assist').hidden=k!=='expense'
- $('ai').hidden=!aiReady||k!=='expense'
+ $('ai').hidden=!aiReady||k!=='expense'||test||!user
 }
 $('transactionKind').onchange=updateKind
 function page(name){

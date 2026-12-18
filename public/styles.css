@@ -28,16 +28,14 @@ p,small,label,code,a{overflow-wrap:anywhere}
 small,.muted,label,footer{font-size:.86rem;color:var(--muted)}
 a{color:var(--link);font-weight:650;text-underline-offset:3px}
 button,input,select,textarea{font:inherit;color:var(--ink);background:var(--control);border:1px solid var(--line);border-radius:12px;min-height:46px;max-width:100%;padding:10px 13px}
-button{appearance:none;display:inline-flex;justify-content:center;align-items:center;gap:6px;text-align:center;line-height:1.25;font-size:.875rem;font-weight:650;white-space:normal;overflow-wrap:anywhere;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{appearance:none;-webkit-appearance:none;min-width:0;max-width:100%;display:inline-flex;justify-content:center;align-items:center;gap:6px;text-align:center;line-height:1.25;font-size:.875rem;font-weight:650;white-space:normal;overflow-wrap:anywhere;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:hover:not(:disabled){background:var(--soft)}
 button:active:not(:disabled){transform:translateY(1px)}
 button:disabled{opacity:.55;cursor:not-allowed}
 button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 button.primary:hover:not(:disabled){filter:brightness(1.12);background:var(--accent)}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #76aa90;outline-offset:2px}
-input,select,textarea{width:100%;font-size:16px;line-height:1.4}
-input[type=month]{appearance:none;-webkit-appearance:none;display:block;text-align:center;font-variant-numeric:tabular-nums;padding-inline:7px}
-input[type=month]::-webkit-date-and-time-value{min-width:0;text-align:center}
+input,select,textarea{display:block;width:100%;min-width:0;max-width:100%;font-size:16px;line-height:1.4}
 textarea{display:block;resize:vertical;min-height:80px}
 select{appearance:none;-webkit-appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%235e7069' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E");background-size:12px 8px;background-repeat:no-repeat;background-position:right 12px center}
 [data-theme=dark] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23b1c5b7' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E")}
@@ -63,9 +61,21 @@ article,aside,dialog,#login,#reset{border:1px solid var(--line);background:var(-
 article{padding:22px}
 .overview-head{align-items:flex-end;gap:16px;margin-bottom:0}
 .overview-head p{color:var(--muted);font-size:.85rem;margin-top:5px}
-.period{display:grid;grid-template-columns:44px minmax(0,164px) 44px;gap:6px;align-items:stretch}
-.period button{font-size:1.4rem;padding:0;min-height:46px}
-.period input{height:46px;font-size:.89rem}
+/* No native month input: WebKit's intrinsic month field can escape its grid track. */
+.period{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:stretch;width:284px;max-width:100%;min-width:0;overflow:hidden}
+.period>button,.year-picker>button{display:flex;width:100%;min-width:0;max-width:100%;height:48px;min-height:48px;margin:0;box-sizing:border-box}
+.period-arrow{font-size:1.5rem;padding:0;line-height:1;flex:none}
+.period-value{font-size:.94rem;font-weight:650;padding:8px 10px;gap:6px;white-space:normal}
+.period-value #monthLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.period-chevron{font-size:1.05rem;line-height:1;flex:none;color:var(--muted)}
+.year-picker{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center;text-align:center}
+.year-picker strong{font-size:1.25rem;font-variant-numeric:tabular-nums}
+.month-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.month-options button{width:100%;min-width:0;min-height:48px;padding:8px 4px}
+.month-options button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.month-options button[aria-pressed=true]:hover{background:var(--accent)}
+.month-options button:disabled{opacity:.42}
+#monthDialog{width:min(calc(100% - 28px),400px)}
 .home-page{display:grid;gap:var(--gap)}
 aside{background:var(--hero);color:#fff;border:0;padding:26px;display:grid;gap:12px}
 .hero-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -215,7 +225,7 @@ details p{margin:8px 0}
  .appnav{margin-bottom:18px;gap:2px;padding:4px}
  .appnav button{font-size:.76rem;height:44px;min-height:44px;padding:5px 2px}
  .overview-head{display:grid;gap:10px;align-items:stretch}
- .period{grid-template-columns:44px minmax(0,1fr) 44px;width:100%}
+ .period{width:100%;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px}
  aside{padding:18px;gap:10px}
  .currency-panel{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .currency-card{min-height:67px;padding:10px 12px}
@@ -264,7 +274,7 @@ details p{margin:8px 0}
  .activity-head{flex-wrap:wrap}
  #filter{width:100%}
  .entry .amount{max-width:77px}
- .formgrid{grid-template-columns:1fr}
+ .formgrid{grid-template-columns:1fr}.period-value{font-size:.86rem;padding-inline:5px}
  .promptchoices{grid-template-columns:1fr}
  .auth-links{grid-template-columns:1fr}
 }
