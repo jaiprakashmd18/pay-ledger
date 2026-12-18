@@ -10,7 +10,7 @@ const $=id=>document.getElementById(id);
 const names=['month','editor','payment','memo','shop','amt','bank','day','cat','remove','warn','guide','filter','list'];
 const [month,editor,payment,memo,shop,amt,bank,day,cat,remove,warn,guide,filter,list]=names.map($);
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tbilisi'}).format(new Date()),start='2026-12-18',money=n=>moneyFor(n,viewCurrency);
-let viewCurrency='GEL';
+let viewCurrency='GEL', lastBalance=null, balanceFrame=0;
 let db,active,manual,test,revision,busy=false,reviewId;
 const main=document.querySelector('main'),loading=$('loading');
 let client,user,aiReady=false,passkeysReady=false,unsynced=false,activePage='home'
@@ -204,9 +204,23 @@ for(let c in seeds)score(seeds[c],c,1);
 for(let x of db?.items||[])if(x.id!==active)score(x.s+' '+x.n,x.c,1.5);
 return out}
 function cents(v){v=v.trim().replace(',','.');return /^\d{1,8}(\.\d{1,2})?$/.test(v)?Math.round(Number(v)*100):0}
+function showBalance(value){
+ const node=$('balanceTotal'),format=v=>moneyFor(Math.round(v),viewCurrency),previous=lastBalance;lastBalance={value,cur:viewCurrency};
+ node.setAttribute('aria-label',format(value));
+ if(balanceFrame&&window.cancelAnimationFrame)window.cancelAnimationFrame(balanceFrame);
+ node.textContent=format(value);
+ if(!previous||previous.cur!==viewCurrency||previous.value===value||main.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches||!window.requestAnimationFrame)return;
+ const began=window.performance.now(),cur=viewCurrency;
+ function step(now){if(viewCurrency!==cur)return;const t=Math.min(1,(now-began)/360);node.textContent=format(previous.value+(value-previous.value)*(1-(1-t)**3));if(t<1)balanceFrame=window.requestAnimationFrame(step);else balanceFrame=0}
+ balanceFrame=window.requestAnimationFrame(step);
+}
+function haptic(){if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof navigator.vibrate==='function')navigator.vibrate(8)}
 function render(){
 let monthly=db.items.filter(x=>x.d.startsWith(month.value)),transactions=monthly.filter(x=>currencyOf(x)===viewCurrency),all=expenses(transactions),total=sum(all),limit=db.limits[budgetKey(month.value,viewCurrency)];
 const totals=totalsFor(expenses(monthly));
+const balances=wallets.map(w=>walletBalance(db.items,w,viewCurrency,db.opening?.[w+':'+viewCurrency]||0));
+$('balanceLabel').textContent='Recorded balance · '+viewCurrency;showBalance(balances.reduce((a,b)=>a+b,0));
+$('heroPeriod').textContent=monthNames[Number(month.value.slice(5))-1]+' '+month.value.slice(0,4);
 const inc=sum(income(transactions));$('incomeTotal').textContent=money(inc);$('netTotal').textContent=money(inc-total);
 $('heroLabel').textContent='Monthly spending · '+viewCurrency;
 $('currencyPanel').innerHTML=codes.map(code=>'<button type="button" class="currency-card" data-currency="'+code+'" aria-pressed="'+(code===viewCurrency)+'"><small>'+code+'</small><strong>'+moneyFor(totals[code],code)+'</strong></button>').join('');
@@ -216,7 +230,8 @@ $('purchaseCount').textContent=String(all.length);$('averagePurchase').textConte
 $('todayLabel').textContent='Today · '+displayDate(today());
 const alert=$('budgetAlert');alert.hidden=!limit||total<limit*.8;alert.textContent=total>=limit?'Monthly spending limit reached.':'You have used '+Math.round(total/limit*100)+'% of your monthly budget.';const meter=$('budgetMeter');meter.hidden=!limit;meter.max=limit||1;meter.value=Math.min(total,limit||1);
 renderMonthControl();
-$('banks').innerHTML=wallets.map((b,i)=>{let value=sum(all.filter(x=>x.b===b)),color=['#df7c42','#078cb8','#629c7b'][i];return '<article style="--color:'+color+'"><div class="bank-name"><span class="dot"></span>'+(['BOG','TBC','Cash'][i])+'</div><div class="bank-value">'+money(value)+'</div><progress aria-label="'+b+' share of spending" max="'+(total||1)+'" value="'+value+'"></progress></article>'}).join('');
+$('banks').replaceChildren();
+wallets.forEach((w,i)=>{const value=sum(all.filter(x=>x.b===w)),card=el('button','','home-wallet');card.type='button';card.dataset.wallet=w;card.setAttribute('aria-label','Open '+w+' wallet details');const heading=el('div','','wallet-title');heading.append(el('span',w==='BOG'?'B':w==='TBC'?'T':'₾','wallet-mark'),el('strong',w==='Cash'?'Cash':w));card.append(heading,el('strong',money(balances[i]),'bank-value'),el('small',money(value)+' spent this month','wallet-monthly'));card.onclick=()=>{haptic();page('wallets');window.scrollTo({top:0,behavior:'smooth'})};$('banks').append(card)});
 list.replaceChildren();const query=$('transactionSearch').value.trim();const source=query?db.items:transactions;const dayFilter=selectedDay?.startsWith(month.value)?selectedDay:'';
 let rows=source.filter(x=>(query||!dayFilter||x.d===dayFilter)&&(filter.selectedIndex===0||filter.value===x.b||filter.value==='note'&&!x.n||filter.value===kindOf(x))&&matchesTransaction(x,query,cardName(x.card))).sort((a,b)=>b.d.localeCompare(a.d)||String(b.id).localeCompare(String(a.id)));
 $('clearSearch').hidden=!query;
@@ -230,7 +245,7 @@ for(let x of rows){
   date.textContent=displayDate(x.d);subtotal.textContent=query?'Search results':money(sum(expenses(rows.filter(r=>r.d===x.d))))+' spent';
   heading.append(date,subtotal);group.append(heading);list.append(group);
  }
- let btn=document.createElement('button');btn.className='entry';btn.innerHTML='<em></em><span></span><div class="amount"></div>';btn.firstChild.textContent=x.b;btn.firstChild.style.background=x.b==='BOG'?'#ffeadb':x.b==='Cash'?'#e1f1dc':'#dff5ff';let span=btn.children[1];span.textContent=x.s;for(let t of [kindOf(x)==='transfer'?'Transfer to '+x.to:kindOf(x)==='income'?'Income':x.c,x.n||'Add note',...(cardName(x.card)?[cardName(x.card)]:[]),...(x.receipt?['Receipt attached']:[]),...(x.source?.startsWith('android-')?['Android payment alert · unverified']:[])]){let sub=document.createElement('small');sub.textContent=t;span.append(sub)}btn.lastChild.textContent=(kindOf(x)==='income'?'+':kindOf(x)==='transfer'?'↔ ':'')+moneyFor(x.a,currencyOf(x));if(kindOf(x)==='income')btn.lastChild.classList.add('income-amount');btn.onclick=()=>edit(x);addSwipe(btn,x);group.append(btn)
+ let btn=document.createElement('button');btn.className='entry';btn.innerHTML='<em></em><span></span><div class="amount"></div>';btn.firstChild.textContent=x.b;btn.firstChild.style.background=x.b==='BOG'?'#ffeadb':x.b==='Cash'?'#e1f1dc':'#dff5ff';let span=btn.children[1];span.textContent=x.s;for(let t of [kindOf(x)==='transfer'?'Transfer to '+x.to:kindOf(x)==='income'?'Income':x.c,x.n||'Add note',...(cardName(x.card)?[cardName(x.card)]:[]),...(x.receipt?['Receipt attached']:[]),...(x.source?.startsWith('android-')?['Android payment alert · unverified']:[])]){let sub=document.createElement('small');sub.textContent=t;span.append(sub)}btn.lastChild.textContent=(kindOf(x)==='income'?'+':kindOf(x)==='transfer'?'↔ ':'−')+moneyFor(x.a,currencyOf(x));if(kindOf(x)==='income')btn.lastChild.classList.add('income-amount');btn.onclick=()=>edit(x);addSwipe(btn,x);group.append(btn)
 }
 if(!rows.length)list.innerHTML='<div id=empty><h2>'+(query||transactions.length?'No matching transactions':'No transactions yet')+'</h2><small>'+(query||transactions.length?'Try another filter or search.':'Set up Apple Pay or add a transaction above.')+'</small></div>';
 const breakdown=categoryNames().map(c=>[c,sum(all.filter(x=>x.c===c))]).filter(([,v])=>v).sort((a,b)=>b[1]-a[1]);
@@ -308,7 +323,7 @@ $('monthClose').onclick=()=>monthDialog.close();
 $('prevYear').onclick=()=>{if(pickerYear>minYear){pickerYear--;renderMonthChoices()}};
 $('nextYear').onclick=()=>{if(pickerYear<9999){pickerYear++;renderMonthChoices()}};
 $('monthToday').onclick=()=>{month.value=today().slice(0,7);monthDialog.close();render()};
-filter.onchange=render; $('transactionSearch').oninput=render;$('clearSearch').onclick=()=>{$('transactionSearch').value='';render()};$('quickAdd').onclick=()=>edit();
+filter.onchange=render; $('transactionSearch').oninput=render;$('clearSearch').onclick=()=>{$('transactionSearch').value='';render()};$('quickAdd').onclick=()=>{haptic();edit()};
 $('prevMonth').onclick=()=>{if(month.value>month.min){month.value=shiftMonth(month.value,-1);render()}};
 $('nextMonth').onclick=()=>{if(month.value<'9999-12'){month.value=shiftMonth(month.value,1);render()}};
 $('currentMonth').onclick=()=>{month.value=today().slice(0,7);render()};
@@ -344,14 +359,14 @@ function page(name){
  activePage=name;for(const p of ['home','wallets','assistant','analytics','profile']){$(p+'Page').hidden=p!==name}
  for(const b of document.querySelectorAll('[data-page]')){if(b.dataset.page===name)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
 }
-document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page(b.dataset.page);window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})})
-$('walletAdd').onclick=()=>edit()
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{haptic();page(b.dataset.page);window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})})
+$('walletAdd').onclick=()=>edit();$('allWallets').onclick=()=>{haptic();page('wallets');window.scrollTo({top:0,behavior:'smooth'})}
 $('walletSetup').onclick=$('profileSetup').onclick=()=>guide.showModal()
 function el(tag,content,className){const node=document.createElement(tag);node.textContent=content??'';if(className)node.className=className;return node}
 function renderExtras(){
  const cards=$('walletCards');cards.replaceChildren();$('rateStatus').replaceChildren()
  for(const w of wallets){
-  const card=el('article','','wallet-card');card.append(el('h3',w==='Cash'?'Cash wallet':w==='BOG'?'Bank of Georgia':'TBC Bank'))
+  const card=el('article','','wallet-card');card.dataset.wallet=w;const head=el('div','','wallet-card-head');head.append(el('span',w==='BOG'?'B':w==='TBC'?'T':'₾','wallet-mark'),el('h3',w==='Cash'?'Cash wallet':w==='BOG'?'Bank of Georgia':'TBC Bank'));card.append(head,el('small','Recorded balances','wallet-balance-label'))
   const values=el('div','','wallet-values');for(const code of codes){const n=walletBalance(db.items,w,code,db.opening?.[w+':'+code]||0);const row=el('div','','wallet-value');row.append(el('small',code),el('strong',moneyFor(n,code)));values.append(row)}card.append(values)
   const reported=el('div','','bank-reported');
   for(const code of codes){const snap=db.bankAlerts?.[w+':'+code];if(snap&&Number.isSafeInteger(snap.cents)&&Number.isSafeInteger(snap.capturedAt)){const row=el('div','','bank-snapshot');row.append(el('strong',moneyFor(snap.cents,code)),el('small','SMS · '+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tbilisi',dateStyle:'short',timeStyle:'short'}).format(new Date(snap.capturedAt))));reported.append(row)}}
@@ -362,7 +377,12 @@ function renderExtras(){
  $('analysisMonth').textContent=month.value.slice(5)+'/'+month.value.slice(0,4)+' · '+viewCurrency
  const trend=$('trend');trend.replaceChildren()
  const periods=Array.from({length:6},(_,i)=>shiftMonth(month.value,i-5)),stats=periods.map(p=>monthlySummary(db.items,p,viewCurrency)),max=Math.max(1,...stats.flatMap(x=>[x.income,x.expense]))
- stats.forEach((x,i)=>{const row=el('div','','trend-row'),head=el('div','','trend-head');head.append(el('strong',periods[i].slice(5)+'/'+periods[i].slice(0,4)),el('span','In '+money(x.income)+' · Out '+money(x.expense)));row.append(head);for(const [label,v,color] of [['Income',x.income,'#479a76'],['Expenses',x.expense,'#c88b64']]){const bar=el('progress','');bar.max=max;bar.value=v;bar.style.setProperty('--color',color);bar.setAttribute('aria-label',label);row.append(bar)}trend.append(row)})
+ stats.forEach((x,i)=>{
+  const p=periods[i],row=el('button','','trend-column');row.type='button';row.disabled=p<month.min;row.setAttribute('aria-pressed',String(p===month.value));const label=monthNames[Number(p.slice(5))-1].slice(0,3);row.setAttribute('aria-label',label+' '+p.slice(0,4)+': income '+money(x.income)+', expenses '+money(x.expense));
+  const pair=el('div','','trend-pair');for(const [type,v] of [['income',x.income],['expense',x.expense]]){const bar=el('div','','trend-bar '+type);bar.style.height=(v?Math.max(2,v/max*100):0)+'%';pair.append(bar)}row.append(pair,el('small',label));row.onclick=()=>{haptic();month.value=p;selectedDay='';render()};trend.append(row)
+ })
+ const latest=stats.at(-1);$('trendDetail').replaceChildren(el('div',monthNames[Number(month.value.slice(5))-1]+' '+month.value.slice(0,4),'trend-detail-month'));
+ for(const [label,v] of [['Income',latest.income],['Expenses',latest.expense],['Net',latest.income-latest.expense]]){const metric=el('div','','trend-metric');metric.append(el('small',label),el('strong',money(v)));$('trendDetail').append(metric)}
  renderPlans();renderCards();renderCategoryList();renderSharePlans();renderVaultStatus()
 }
 function rememberBankAlert(id){db.bankHandled=[...new Set([...(db.bankHandled||[]),id])].slice(-2000)}
@@ -428,7 +448,7 @@ async function ask(body){
 document.querySelectorAll('[data-question]').forEach(b=>b.onclick=()=>{$('question').value=b.dataset.question})
 $('chatForm').onsubmit=async e=>{
  e.preventDefault();if(!aiReady||!confirm('Send your question and aggregate monthly financial totals to Claude (Anthropic)?'))return
- $('askClaude').disabled=true;$('chatAnswer').textContent='Thinking…'
+ $('askClaude').disabled=true;$('chatQuestion').hidden=false;$('chatQuestion').textContent=$('question').value;$('chatAnswer').textContent='Thinking…'
  try{const rows=db.items.filter(x=>x.d.startsWith(month.value));const summary={month:month.value,dailyAllowanceDate:today(),dailyAllowance:dailyAllowance(db,today(),viewCurrency,db.limits[budgetKey(today().slice(0,7),viewCurrency)]),currency:viewCurrency,currencies:Object.fromEntries(codes.map(c=>[c,{...monthlySummary(rows,month.value,c),budget:db.limits[budgetKey(month.value,c)]||null,categories:Object.fromEntries(categoryNames().map(cat=>[cat,sum(expenses(rows).filter(x=>x.c===cat&&currencyOf(x)===c))]))}]))};const result=await ask({mode:'chat',question:$('question').value,summary});$('chatAnswer').textContent=result.answer}catch(err){$('chatAnswer').textContent=err.message}finally{$('askClaude').disabled=false}
 }
 $('scanReceipt').onclick=async()=>{
@@ -474,7 +494,7 @@ function renderCalendar(){
  for(let i=0;i<cal.offset;i++)grid.append(el('div','','calendar-blank'));
  const rows=db.items.filter(x=>currencyOf(x)===viewCurrency&&x.d.startsWith(month.value)),plans=(db.plans||[]).filter(x=>x.cur===viewCurrency&&x.type==='recurring'&&x.due);
  for(const date of cal.days){const b=el('button',String(Number(date.slice(-2))));b.type='button';b.disabled=date<start;b.setAttribute('aria-pressed',String(date===selectedDay));if(date===today())b.classList.add('today');const daily=rows.filter(x=>x.d===date),spent=sum(expenses(daily)),earned=sum(income(daily)),due=plans.filter(x=>x.due===date);if(spent)b.append(el('small',money(spent)));else if(earned)b.append(el('small','+'+money(earned)));if(due.length)b.append(el('small','Bill due','due-mark'));b.setAttribute('aria-label',displayDate(date)+', spent '+money(spent)+', income '+money(earned)+(due.length?', '+due.length+' bills due':''));b.onclick=()=>{selectedDay=selectedDay===date?'':date;$('transactionSearch').value='';render()};grid.append(b)}
- $('clearCalendar').hidden=!selectedDay;$('calendarSelection').textContent=selectedDay?displayDate(selectedDay)+' selected · transactions filtered below.':'Tap a date to see its transactions and bills.';
+ $('clearCalendar').hidden=!selectedDay;$('calendarSelection').textContent=selectedDay?displayDate(selectedDay)+' selected · transactions filtered on Home.':'Tap a date to see its transactions and bills.';
  const out=$('calendarBills');out.replaceChildren();const bills=plans.filter(x=>selectedDay?x.due===selectedDay:x.due<=today());for(const x of bills.slice(0,12))out.append(el('p',x.name+' · '+moneyFor(x.amount,x.cur)+' · '+displayDate(x.due)+(x.due<today()?' · overdue':'')));
 }
 $('clearCalendar').onclick=()=>{selectedDay='';render()};
