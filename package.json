@@ -4,11 +4,12 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test.mjs && node dates.test.mjs && node currencies.test.mjs && node recovery.test.mjs && node ui.test.mjs && node finance.test.mjs && node intelligence.test.mjs && node android.test.mjs && node android-login.test.mjs"
+    "test": "node test.mjs && node dates.test.mjs && node currencies.test.mjs && node recovery.test.mjs && node ui.test.mjs && node finance.test.mjs && node intelligence.test.mjs && node android.test.mjs && node android-login.test.mjs && node upgrade.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "pdfjs-dist": "5.6.205"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",

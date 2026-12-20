@@ -31,3 +31,11 @@ Re-enable notification capture after upgrading: the new consent includes BOG SMS
 
 ## Pay Ledger 4.0 interface
 The homepage shows the total recorded wallet balance in the selected currency (not a live bank balance), monthly spending, budget usage and wallet summaries. Balance and monthly expenses stay distinct; currencies are never added together. The six-month income/expense chart supports month selection. Mobile navigation is a floating five-tab dock, with an independent header add button. Account details and sign-out are under Profile. Claude's response and current question appear as chat bubbles; no conversation history is transmitted. Reduced-motion preferences are respected for the balance animation and loading placeholders. All existing account, Apple Pay, Android capture, offline and transaction features use the same backend.
+
+
+## Pay Ledger 5.0
+- New local-first salary estimates (GEL gross, entered hours/rates/bonus), daily and seven-day summaries, spending pace forecast after seven tracking days, and possible recurring payment detection. Estimates never post income.
+- In-app alerts for upcoming/overdue recurring bills, budget usage and pending bank reviews. No background push.
+- Statement review supports CSV and local text extraction from PDFs (up to 5 MB/30 pages; PDF.js, no raw document upload). Only explicit signed text rows are suggested; scanned or unsupported formats require CSV/manual reformatting. Preview and select transactions, potential matches unchecked. Dates restricted to the supported ledger range. Actual bank format/device testing is still required.
+- Recently deleted transaction recovery (last 20), visual privacy mode, sign-out lock, optional existing passkeys if configured, local widget reordering/hiding, OLED mode, mobile bottom sheets and quick actions. Visual masking is not authentication and sign-out stops Android capture. No new native biometric lock.
+- No direct bank connection or changes to underlying database schema. TBC successful SMS has not been verified with a real sample.

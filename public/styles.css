@@ -531,3 +531,52 @@ dialog{border-radius:24px;box-shadow:0 18px 70px #142e2640}
  .trend-metric strong{font-size:.85rem}
 }
 @media(prefers-reduced-motion:reduce){.loading-hero span,.loading-rows span{animation:none!important}}
+
+/* Pay Ledger 5 • readable, touch-first financial intelligence */
+:root[data-theme=dark][data-oled=true]{--bg:#000;--surface:#080b09;--control:#101612;--soft:#131a15;--line:#29372d;--dock:rgba(8,11,9,.96);--shadow:none}
+:root[data-oled=true] body{background:#000}
+.utility-row{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:-10px 0 12px}
+.utility-row button{min-height:44px;padding:8px 12px;background:var(--surface);border-radius:12px}
+.alerts-launch span{color:var(--accent-ink);background:var(--accent);display:grid;place-items:center;height:23px;min-width:23px;padding:1px 5px;border-radius:20px;font-size:.74rem}
+#privacyScreen{display:grid;gap:12px;padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:20px}
+main[data-private=true] .home-page,main[data-private=true] .dashboard-page,main[data-private=true] #alertsOpen,main[data-private=true] #quickAdd,main[data-private=true] #action0{display:none!important}
+.quick-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;width:100%}
+.quick-actions button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:11px 4px;min-height:80px;border-radius:15px;background:var(--surface);box-shadow:var(--shadow)}
+.quick-actions b{display:grid;place-items:center;width:34px;height:34px;background:var(--soft);color:var(--link);border-radius:11px;font-size:1.2rem;line-height:1}
+.quick-actions span{font-size:.77rem}
+.insight-card{display:grid;gap:12px;align-content:start;border-left:3px solid var(--accent)}
+.outlook-value{font-weight:750;font-size:clamp(1.85rem,4vw,2.4rem);letter-spacing:-.04em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.outlook-value:empty{display:none}
+#salaryDetail,#weekSummary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#salaryDetail>div,#weekSummary>div{min-width:0;padding:12px;background:var(--soft);border-radius:12px;display:grid;gap:4px}
+#salaryDetail strong,#weekSummary strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.alert-item{display:flex;flex-direction:column;text-align:left;align-items:flex-start;width:100%;background:var(--soft);gap:4px;margin-bottom:8px;padding:13px}
+.widget-option{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;gap:6px;align-items:center;margin-bottom:8px}
+.widget-option label,.import-row label{display:flex;align-items:center;gap:9px;line-height:1.4}
+.widget-option input,.import-row input{appearance:auto;flex:0 0 22px;width:22px;height:22px;min-height:22px;accent-color:var(--accent);padding:0}
+.widget-option button{padding:0;min-height:44px}
+.widget-disabled{display:none!important}
+.import-row{display:grid;gap:5px;padding:12px 0;border-bottom:1px solid var(--line)}
+.import-row label span{overflow-wrap:anywhere}
+#importRows{max-height:40svh;overflow:auto;overscroll-behavior:contain}
+#importStatus,#salaryError{font-size:.85rem;color:var(--muted)}
+#importStatus:empty,#salaryError:empty{display:none}
+#salaryDialog .primary,#importDialog .primary{width:100%}
+#balanceTotal{font-size:clamp(2.25rem,6vw,3.5rem)}
+@media(min-width:850px){
+ .home-page{grid-template-areas:none;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ .overview-head,.balance-hero,.quick-actions,.wallet-overview,.activity{grid-column:1/-1;grid-area:auto}
+ .overview-head{grid-column:1/-1}.balance-hero{grid-column:1/-1}.quick-actions{grid-column:1/-1}
+ .wallet-overview,.intelligence-card,.calendar-card,.categories,.activity{grid-area:auto}
+ .wallet-overview,.activity{grid-column:1/-1}
+ #banks{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto}
+ .home-wallet{min-height:110px}
+}
+@media(max-width:680px){
+ .utility-row{margin:0 0 12px;justify-content:space-between}
+ .utility-row button{flex:1}
+ .quick-actions{gap:6px}.quick-actions button{padding:8px 3px;min-height:75px}.quick-actions span{font-size:.69rem}
+ #editor,#salaryDialog,#importDialog,#widgetDialog,#alertsDialog{margin:0 auto;position:fixed;top:auto;bottom:0;width:100%;max-width:100%;max-height:calc(100dvh - max(12px,env(safe-area-inset-top)));border-radius:24px 24px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+ .home-wallet{min-height:112px}
+}
+@media(max-width:350px){.quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}#salaryDetail,#weekSummary{gap:6px}}

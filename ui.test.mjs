@@ -6,11 +6,12 @@ import * as currencies from './currencies.js'
 import * as finance from './finance.js'
 import * as intelligence from './intelligence.js'
 import * as vault from './vault.js'
+import * as upgrade from './upgrade.js'
 const w = new Window({url:'https://pay-ledger-rosy.vercel.app/' , settings:{disableJavaScriptEvaluation:true,disableJavaScriptFileLoading:true,disableCSSFileLoading:true}})
 const d = w.document
 d.write(readFileSync('public/index.html','utf8').replace('<script src="/app.js" defer></script>',''))
 const src=readFileSync('app.js','utf8').replace(/^import .*\n/gm,'').split('startSession().catch')[0]
-const ctx={document:d,window:w,location:w.location,history:w.history,localStorage:w.localStorage,matchMedia:w.matchMedia.bind(w),Option:class {constructor(label,value){const o=d.createElement('option');o.textContent=label;o.value=value;return o}},...dates,...currencies,...finance,...intelligence,...vault,assert}
+const ctx={document:d,window:w,location:w.location,history:w.history,localStorage:w.localStorage,matchMedia:w.matchMedia.bind(w),Option:class {constructor(label,value){const o=d.createElement('option');o.textContent=label;o.value=value;return o}},...dates,...currencies,...finance,...intelligence,...vault,...upgrade,assert,confirm:()=>true}
 const test = new Function(...Object.keys(ctx), 'return (async()=>{'+src+`
  const current=today()
  db={items:[
@@ -169,6 +170,12 @@ const test = new Function(...Object.keys(ctx), 'return (async()=>{'+src+`
  $('bankReviewList').querySelector('button').click();assert.equal($('transactionKind').value,'income');assert.equal(remove.hidden,true)
  await payment.onsubmit({preventDefault(){}})
  assert.equal(db.items[0].kind,'income');assert.equal(db.bankReview.length,0);assert.equal($('bankReview').hidden,true)
+ $('salaryEdit').click();$('dayHours').value='80';$('dayRate').value='8.50';$('nightHours').value='60';$('nightRate').value='12.50';$('bonus').value='100';await $('salaryForm').onsubmit({preventDefault(){}});assert.equal($('salaryGross').textContent,'₾1530.00')
+ $('privacyToggle').click();assert.equal(main.dataset.private,'true');assert.equal($('privacyScreen').hidden,false);$('privacyReveal').click();assert.equal(main.dataset.private,'false')
+ $('customizeHome').click();const check=$('widgetOptions').querySelector('input');check.checked=false;check.onchange();assert.equal(document.querySelector('.wallet-overview').classList.contains('widget-disabled'),true);$('widgetReset').click();assert.equal(document.querySelector('.wallet-overview').classList.contains('widget-disabled'),false);$('widgetClose').click()
+ $('quickImport').click();$('importText').value='Date,Amount,Currency,Merchant,Type\\n'+current+',5.00,GEL,Test Import,expense';$('importPreview').click();assert.equal($('importSave').disabled,false);await $('importSave').onclick();assert.equal(db.items[0].s,'Test Import')
+ edit(db.items[0]);await remove.onclick();assert.equal(db.trash[0].item.s,'Test Import');await $('trashList').querySelector('button').onclick();assert.equal(db.items[0].s,'Test Import');assert.equal(db.trash.length,0)
+ $('themeChoice').value='oled';$('themeChoice').onchange();assert.equal(document.documentElement.dataset.oled,'true');$('themeChoice').value='light';$('themeChoice').onchange();
  console.log('DOM tests passed: calendar, search, custom categories, card tags, salary, allowance, appearance and legacy flows')
  })()`)
 await test(...Object.values(ctx))

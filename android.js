@@ -24,7 +24,7 @@ export function mergeAndroidEvents(db,events,start,suggest){
    if(!alerts[key]||alerts[key].capturedAt<x.capturedAt){alerts[key]={cents,capturedAt:x.capturedAt};changed=true}
   }
   const {bankEventKind,balances,...row}=x;
-  const twin=bankEventKind==='expense'&&items.some(y=>y.source?.startsWith('android-')&&y.source!==row.source&&y.b===row.b&&y.cur===row.cur&&y.a===row.a&&y.s===row.s&&Math.abs(y.capturedAt-row.capturedAt)<90000);
+  const twin=bankEventKind==='expense'&&items.some(y=>y.b===row.b&&y.cur===row.cur&&y.a===row.a&&typeof y.s==='string'&&y.s.trim().toLowerCase()===row.s.trim().toLowerCase()&&(y.source?.startsWith('android-')&&y.source!==row.source&&Math.abs(y.capturedAt-row.capturedAt)<90000||y.source==='statement'&&y.d===row.d));
   row.c=suggest(row.s,'');
   if(bankEventKind!=='expense'||twin)review.unshift({...row,reason:twin?'duplicate':bankEventKind});
   else items.unshift(row);

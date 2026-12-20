@@ -6,12 +6,13 @@ import * as currencies from './currencies.js'
 import * as finance from './finance.js'
 import * as intelligence from './intelligence.js'
 import * as vault from './vault.js'
+import * as upgrade from './upgrade.js'
 const w=new Window({url:'https://pay-ledger-rosy.vercel.app/',settings:{disableJavaScriptEvaluation:true,disableJavaScriptFileLoading:true,disableCSSFileLoading:true}})
 const d=w.document
 d.write(readFileSync('public/index.html','utf8').replace('<script src="/app.js" defer></script>',''))
 const src=readFileSync('app.js','utf8').replace(/^import .*\n/gm,'').split('startSession().catch')[0]
 let browserOpened=false
-const ctx={document:d,window:w,navigator:{userAgent:'Android PayLedgerAndroid/1.0.1'},location:w.location,history:w.history,localStorage:w.localStorage,matchMedia:w.matchMedia.bind(w),Option:class {constructor(label,value){const o=d.createElement('option');o.textContent=label;o.value=value;return o}},...dates,...currencies,...finance,...intelligence,...vault,assert,nativeRequest:async(action)=>{browserOpened=action==='openBrowser';return {ok:true}}}
+const ctx={document:d,window:w,navigator:{userAgent:'Android PayLedgerAndroid/1.0.1'},location:w.location,history:w.history,localStorage:w.localStorage,matchMedia:w.matchMedia.bind(w),Option:class {constructor(label,value){const o=d.createElement('option');o.textContent=label;o.value=value;return o}},...dates,...currencies,...finance,...intelligence,...vault,...upgrade,assert,nativeRequest:async(action)=>{browserOpened=action==='openBrowser';return {ok:true}}}
 const test=new Function(...Object.keys(ctx),'return (async()=>{'+src+`
  assert.equal(androidApp,true)
  login.hidden=false

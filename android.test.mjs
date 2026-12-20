@@ -18,3 +18,6 @@ assert.equal(result.next.bankReview.find(x=>x.reason==='duplicate').a,1250)
 assert.equal(mergeAndroidEvents(result.next,[base],'2020-01-01',sug).changed,false)
 assert.equal(mergeAndroidEvents(result.next,[{...base,id:'e'.repeat(64),capturedAt:base.capturedAt-1000,balances:{GEL:999}}],'2020-01-01',sug).next.bankAlerts['BOG:GEL'].cents,1500)
 assert.equal(normalizeAndroidEvent({...base,bank:'TBC',kind:'deposit'},'2020-01-01'),null)
+
+const already={id:'statement:1',d:normalizeAndroidEvent(base,'2020-01-01').d,a:base.cents,b:base.bank,cur:base.cur,s:'carrefour',kind:'expense',source:'statement'}
+assert.equal(mergeAndroidEvents({items:[already]},[base],'2020-01-01',sug).next.bankReview[0].reason,'duplicate')
