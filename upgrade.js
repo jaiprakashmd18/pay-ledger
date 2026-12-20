@@ -59,7 +59,7 @@ export function statementRows(text,bank,start,today,existing=[],suggest=()=> 'Ot
  const b=get('wallet')||bank,to=get('destination');if(!wallets.includes(b)||kind==='transfer'&&(!wallets.includes(to)||to===b))throw Error('Invalid wallet or transfer destination.')
  const s=get('merchant');if(!s||s.length>100||/[\u0000-\u001f]/.test(s))throw Error('Invalid merchant.')
  const x={d,a:amount,b,cur,s,kind,n:'',c:suggest(s,''),source:'statement',...(kind==='transfer'?{to}:{})};const signature=key(x),duplicate=seen.has(signature),possible=existing.some(y=>y.d===d&&y.a===amount&&y.b===b&&currencyOf(y)===cur&&kindOf(y)===kind);
- seen.add(signature);result.push({x,duplicate,possible,inferred:!get('type'),line:i+2})
+ seen.add(signature);result.push({x,duplicate,possible,inferred:!get('type'),review:get('review').slice(0,150),line:i+2})
  }catch(e){result.push({line:i+2,error:e.message})}}
  return result
 }
@@ -75,4 +75,42 @@ export function pdfRowsToCsv(text){
   rows.push([m[1],m[2].replace(/^\+/,''),m[3].toUpperCase(),escape(m[4].trim()),m[2].startsWith('-')?'expense':'income'].join(','));
  }
  return {count:rows.length,csv:['Date,Amount,Currency,Merchant,Type',...rows].join('\n')}
+}
+
+// BOG English card statement, A4, Date / Details / GEL / USD / EUR / GBP.
+// PDF.js extraction order is not row order; use text geometry and validate the table.
+export function bogStatementToCsv(pages){
+ const rows=[],issues=[];let matched=false,total=0,excluded=0;
+ const esc=s=>'"'+String(s).replaceAll('"','""')+'"';
+ const labelPattern=/^(Payment|Incoming Transfer|Outgoing Transfer|Credit Funds|Income)\s*-\s*Amount:?\s*(GEL|USD|EUR|GBP)\s*([\d.]+)/i;
+ for(const [page,raw] of pages.entries()){
+  const items=raw.filter(i=>typeof i.str==='string'&&i.str.trim()&&i.transform?.length>=6).map(i=>({s:i.str.trim(),x:i.transform[4],y:i.transform[5],w:i.width||0}));
+  const h=items.find(i=>i.s==='Date'&&i.x<80&&items.some(j=>j.s==='Details'&&Math.abs(j.y-i.y)<3)&&codes.every(c=>items.some(j=>j.s===c&&Math.abs(j.y-i.y)<3&&j.x>390)));
+  if(!h){issues.push('Page '+(page+1)+': statement header not recognised');continue}matched=true;
+  const columns=codes.map(c=>items.find(j=>j.s===c&&Math.abs(j.y-h.y)<3&&j.x>390)).map(j=>j.x+j.w/2);
+  const anchors=items.filter(i=>i.x<100&&i.y<h.y&&/^\d{2}\/\d{2}\/\d{4}$/.test(i.s)).sort((a,b)=>b.y-a.y);
+  for(const [index,d] of anchors.entries()){
+   total++;
+   const detail=items.find(i=>i.x>=100&&i.x<390&&Math.abs(i.y-d.y)<4&&labelPattern.test(i.s));
+   const amounts=items.filter(i=>i.x>=390&&Math.abs(i.y-d.y)<4&&/^[+-]?\d+(?:\.\d{1,2})?$/.test(i.s));
+   if(!detail||amounts.length!==1){issues.push('Page '+(page+1)+', row '+(index+1)+': unclear transaction fields');continue}
+   const m=labelPattern.exec(detail.s),v=amounts[0],cur=codes[columns.reduce((best,x,k)=>Math.abs(x-v.x-v.w/2)<Math.abs(columns[best]-v.x-v.w/2)?k:best,0)];
+   let a;try{a=decimalCents(v.s.replace(/^[+-]/,''))}catch{issues.push('Invalid amount on page '+(page+1));continue}
+   if(!a||cur!==m[2].toUpperCase()){issues.push('Currency or zero amount on page '+(page+1));continue}
+   const continuation=items.filter(i=>i.x>=100&&i.x<390&&i.y<=detail.y+0.5&&i.y>(anchors[index+1]?.y??0)+4).sort((a,b)=>b.y-a.y||a.x-b.x).map(i=>i.s).join(' ');
+   // Own-account savings and currency conversion cannot be safely represented as income/expense.
+   if(/Foreign Exchange|Funds transfer from electronic till to the deposit/i.test(continuation)){excluded++;continue}
+   const negative=v.s.startsWith('-'),kind=negative?'expense':'income',type=m[1].toLowerCase();
+   if((['incoming transfer','credit funds','income'].includes(type)&&negative)||(['payment','outgoing transfer'].includes(type)&&!negative)){issues.push('Unexpected direction on page '+(page+1));continue}
+   const merchant=/Merchant:\s*([^,;]+)/i.exec(continuation)?.[1]?.trim();
+   let name=type==='payment'?(merchant||'Card payment'):type==='incoming transfer'?'Incoming transfer':type==='outgoing transfer'?'Outgoing transfer':type==='credit funds'?'Card credit':'Bank deposit';
+   const review=type==='incoming transfer'||type==='outgoing transfer'||type==='income'||type==='credit funds'||/P2P|6012/.test(continuation)?'Check whether this is a transfer or refund':'';
+   let reason=review;
+   if(Math.round(Number(m[3])*100)!==a){name='Card adjustment';reason='Posted amount differs from original transaction amount; verify adjustment'}
+   // Avoid names, card/account references, and other identifiers from statement metadata.
+   name=name.replace(/\b\d{5,}\b/g,'').trim().slice(0,100)||'Bank transaction';
+   rows.push([d.s,(a/100).toFixed(2),cur,esc(name),kind,'BOG',esc(reason)].join(','));
+  }
+ }
+ return {matched,total,excluded,issues,count:rows.length,csv:['Date,Amount,Currency,Merchant,Type,Wallet,Review',...rows].join('\n')};
 }

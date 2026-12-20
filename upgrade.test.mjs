@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {salaryEstimate,periodReport,spendingForecast,recurringCandidates,statementRows,parseCsv,pdfRowsToCsv} from './upgrade.js'
+import {salaryEstimate,periodReport,spendingForecast,recurringCandidates,statementRows,parseCsv,pdfRowsToCsv,bogStatementToCsv} from './upgrade.js'
 const salary={dayHours:'80',dayRate:'8.50',nightHours:'60',nightRate:'12.50',overtimeHours:'0',overtimeRate:'0',bonus:'100',targetHours:'160'}
 assert.deepEqual(salaryEstimate(salary),{gross:153000,hours:140,target:160,remaining:20})
 assert.throws(()=>salaryEstimate({...salary,dayHours:'800'}))
@@ -18,3 +18,16 @@ assert.throws(()=>statementRows('Date,Amount\n2026-12-20,1','BOG','2026-12-18','
 console.log('5.0 salary, forecasts, period summaries, recurring candidates and CSV import passed')
 
 assert.equal(pdfRowsToCsv('20/12/2026 -1.00 GEL Nikora\n20/12/2026 500.00 GEL Balance').count,1)
+
+const item=(str,x,y,width=20)=>({str,transform:[1,0,0,1,x,y],width});
+const bog=bogStatementToCsv([[
+ item('Date',48,700),item('Details',104,700),item('GEL',408,700,16),item('USD',451,700,17),item('EUR',496,700,16),item('GBP',540,700,16),
+ item('01/12/2026',47,677,46),item('Payment - Amount: GEL40.00; Merchant: Sample Shop, City;',110,679,250),item('-0.60',409,679),
+ item('01/12/2026',47,637,46),item('Incoming Transfer - Amount: GEL5.00; Sender: Test Person;',110,639,250),item('5.0',413,639,13),
+ item('02/12/2026',47,597,46),item('Income - Amount USD2.00; Foreign Exchange.',110,599,250),item('2.0',457,599,13),
+ item('Balance',47,560),item('100.00',403,560)
+]]);
+assert.equal(bog.matched,true);assert.equal(bog.total,3);assert.equal(bog.count,2);assert.equal(bog.excluded,1);assert.equal(bog.issues.length,0);
+const bogRows=statementRows(bog.csv,'BOG','2000-01-01','2026-12-21');
+assert.equal(bogRows[0].x.a,60);assert.match(bogRows[0].review,/adjustment/);assert.equal(bogRows[1].x.kind,'income');assert.equal(bogRows[1].x.s,'Incoming transfer');assert.ok(!bog.csv.includes('Test Person'));
+console.log('BOG table geometry, posted amount, FX exclusion, and private remitter redaction passed');
