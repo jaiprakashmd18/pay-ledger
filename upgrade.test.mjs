@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {salaryEstimate,periodReport,spendingForecast,recurringCandidates,statementRows,parseCsv,pdfRowsToCsv,bogStatementToCsv} from './upgrade.js'
+import {salaryEstimate,periodReport,spendingForecast,recurringCandidates,statementRows,parseCsv,pdfRowsToCsv,bogStatementToCsv,tbcStatementToCsv} from './upgrade.js'
 const salary={dayHours:'80',dayRate:'8.50',nightHours:'60',nightRate:'12.50',overtimeHours:'0',overtimeRate:'0',bonus:'100',targetHours:'160'}
 assert.deepEqual(salaryEstimate(salary),{gross:153000,hours:140,target:160,remaining:20})
 assert.throws(()=>salaryEstimate({...salary,dayHours:'800'}))
@@ -31,3 +31,15 @@ assert.equal(bog.matched,true);assert.equal(bog.total,3);assert.equal(bog.count,
 const bogRows=statementRows(bog.csv,'BOG','2000-01-01','2026-12-21');
 assert.equal(bogRows[0].x.a,60);assert.match(bogRows[0].review,/adjustment/);assert.equal(bogRows[1].x.kind,'income');assert.equal(bogRows[1].x.s,'Incoming transfer');assert.ok(!bog.csv.includes('Test Person'));
 console.log('BOG table geometry, posted amount, FX exclusion, and private remitter redaction passed');
+
+const tbc=tbcStatementToCsv([[
+ item('საწყისი ნაშთი',58,740),item('100.00',286,740),item('GEL',321,740),
+ item('თარიღი',60,700),item('დანიშნულება',206,700),item('გასული',659,700),item('შემოსული',711,700),item('ბალანსი',769,700),
+ item('01/12/2026',54,670),item('POS wallet - Sample Shop, 12.50 GEL',107,670),item('12.50',653,670),item('87.50',769,670),
+ item('01/12/2026',54,640),item('Private transfer within TBC',107,640),item('5.00',706,640),item('92.50',769,640),
+ item('02/12/2026',54,610),item('Transfer to own account',107,610),item('2.50',653,610),item('90.00',769,610)
+]]);
+assert.equal(tbc.matched,true);assert.equal(tbc.total,3);assert.equal(tbc.count,2);assert.equal(tbc.excluded,1);assert.equal(tbc.issues.length,0);
+const tbcRows=statementRows(tbc.csv,'TBC','2000-01-01','2026-12-21');
+assert.equal(tbcRows[0].x.a,1250);assert.equal(tbcRows[0].x.kind,'expense');assert.equal(tbcRows[0].x.cur,'GEL');assert.equal(tbcRows[1].x.kind,'income');assert.ok(tbcRows[1].review);
+console.log('TBC Georgian statement header, account currency, running balance and transfer exclusion passed');

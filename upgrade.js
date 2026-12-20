@@ -114,3 +114,38 @@ export function bogStatementToCsv(pages){
  }
  return {matched,total,excluded,issues,count:rows.length,csv:['Date,Amount,Currency,Merchant,Type,Wallet,Review',...rows].join('\n')};
 }
+
+// TBC Georgian landscape account statement. Currency is account-level, not POS description currency.
+export function tbcStatementToCsv(pages){
+ const rows=[],issues=[];let matched=false,total=0,excluded=0,cur='',previous=null;const esc=s=>'"'+String(s).replaceAll('"','""')+'"';
+ for(const [page,raw] of pages.entries()){
+  const a=raw.filter(i=>typeof i.str==='string'&&i.str.trim()&&i.transform?.length>=6).map(i=>({s:i.str.trim(),x:i.transform[4],y:i.transform[5]}));
+  const h=a.find(i=>i.s==='თარიღი'&&i.x<100&&['დანიშნულება','გასული','შემოსული','ბალანსი'].every(s=>a.some(j=>j.s===s&&Math.abs(j.y-i.y)<3)));
+  if(!h){issues.push('Page '+(page+1)+': TBC header not recognised');continue}matched=true;
+  const opening=a.find(i=>i.s==='საწყისი ნაშთი');
+  if(opening){
+   const cells=a.filter(i=>Math.abs(i.y-opening.y)<3&&i.x>opening.x+100&&i.x<450),code=cells.find(i=>codes.includes(i.s));
+   const value=cells.find(i=>/^-?\d+(?:[.,]\d{1,2})?$/.test(i.s));
+   if(code)cur=code.s;if(value)previous=Math.round(Number(value.s.replace(',','.'))*100)
+  }
+  if(!cur){issues.push('Page '+(page+1)+': account currency not recognised');continue}
+  const debit=a.find(i=>i.s==='გასული'&&Math.abs(i.y-h.y)<3),credit=a.find(i=>i.s==='შემოსული'&&Math.abs(i.y-h.y)<3),balance=a.find(i=>i.s==='ბალანსი'&&Math.abs(i.y-h.y)<3);
+  const left=debit.x-20,mid=(debit.x+credit.x)/2+12,right=balance.x-9;
+  const anchors=a.filter(i=>i.x<100&&i.y<h.y&&/^\d{2}\/\d{2}\/\d{4}$/.test(i.s)).sort((x,y)=>y.y-x.y);
+  for(const [index,d] of anchors.entries()){
+   total++;const r=a.filter(i=>Math.abs(i.y-d.y)<3),values=r.filter(i=>i.x>=left&&i.x<right&&/^\d+(?:[.,]\d{1,2})?$/.test(i.s)),bal=r.find(i=>i.x>=right&&/^-?\d+(?:[.,]\d{1,2})?$/.test(i.s)),description=r.find(i=>i.x>=100&&i.x<350);
+   if(values.length!==1||!bal||!description){issues.push('Page '+(page+1)+', row '+(index+1)+': unclear movement');previous=null;continue}
+   let amount;try{amount=decimalCents(values[0].s.replace(',','.'))}catch{issues.push('Invalid TBC amount on page '+(page+1));previous=null;continue}
+   const out=values[0].x<mid,balanceCents=Math.round(Number(bal.s.replace(',','.'))*100),reconciles=previous===null||previous+(out?-amount:amount)===balanceCents;previous=balanceCents;
+   if(!amount||!reconciles){issues.push('Page '+(page+1)+', row '+(index+1)+': running balance mismatch');continue}
+   const text=description.s;const more=a.filter(i=>i.x>=100&&i.x<370&&i.y<=d.y+1&&i.y>(anchors[index+1]?.y??0)+3).sort((x,y)=>y.y-x.y||x.x-y.x).map(i=>i.s).join(' ');
+   if(/Currency exchange|Transfer to own account|Transfer between your accounts|დეპოზიტზე თანხის ჩარიცხვა/i.test(more)){excluded++;continue}
+   const pos=/^POS(?: wallet)?\s*-\s*([^,;]+)/i.exec(text);
+   let name=pos?pos[1].trim():/Private transfer|პირადი გადარიცხვა/i.test(text)?(out?'Outgoing transfer':'Incoming transfer'):'Bank movement';
+   let review=!pos||!out||/P2P|6012|თანხის განაღდება/i.test(more)?'Check whether this is a transfer, cash movement or refund':'';
+   name=name.replace(/\b\d{5,}\b/g,'').trim().slice(0,100)||'Bank transaction';
+   rows.push([d.s,(amount/100).toFixed(2),cur,esc(name),out?'expense':'income','TBC',esc(review)].join(','));
+  }
+ }
+ return {matched,total,excluded,issues,count:rows.length,csv:['Date,Amount,Currency,Merchant,Type,Wallet,Review',...rows].join('\n')};
+}
