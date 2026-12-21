@@ -347,7 +347,7 @@ document.addEventListener('visibilitychange',async()=>{
  document.body.style.visibility='visible'
 });
 $('action0').onclick=()=>{guide.showModal()}
-$('action1').onclick=()=>{edit()}
+$('action1').onclick=()=>{edit({kind:'income',cur:viewCurrency})}
 $('action2').onclick=()=>{budget()}
 $('action3').onclick=()=>{backup()}
 $('action4').onclick=()=>{receiptGeneration++;receiptBusy=false;editor.close()}
@@ -567,7 +567,7 @@ $('outlookAI').onclick=()=>{page('assistant');$('question').value='Explain my re
 $('quickExpense').onclick=()=>edit();$('quickTransfer').onclick=()=>edit({kind:'transfer',b:'BOG',to:'TBC',cur:viewCurrency});$('quickScan').onclick=()=>{page('assistant');$('receiptFile').scrollIntoView({block:'center'})};
 function privacy(value){main.dataset.private=String(value);$('privacyScreen').hidden=!value;$('privacyToggle').setAttribute('aria-pressed',String(value));$('privacyToggle').textContent=value?'Show details':'Hide details';if(value)document.querySelectorAll('dialog[open]').forEach(d=>d.close())}
 $('privacyToggle').onclick=()=>privacy(main.dataset.private!=='true');$('privacyReveal').onclick=()=>privacy(false);
-const widgets=[['wallets','.wallet-overview','Wallets'],['outlook','#insightCard','Spending outlook'],['activity','.activity','Transactions'],['allowance','.intelligence-card','Allowance'],['calendar','.calendar-card','Calendar'],['categories','.categories','Categories']];
+const widgets=[['wallets','.wallet-overview','Wallets'],['activity','.activity','Transactions'],['allowance','.intelligence-card','Allowance'],['outlook','#insightCard','Spending outlook'],['calendar','.calendar-card','Calendar'],['categories','.categories','Categories']];
 let widgetPrefs={order:widgets.map(w=>w[0]),hidden:[]};
 try{const p=JSON.parse(localStorage.getItem('pay-ledger-widgets')||'null');if(p&&Array.isArray(p.order)&&Array.isArray(p.hidden)){const order=[...new Set(p.order.filter(k=>widgets.some(w=>w[0]===k)))];widgetPrefs={order:[...order,...widgets.map(w=>w[0]).filter(k=>!order.includes(k))],hidden:p.hidden.filter(k=>widgets.some(w=>w[0]===k))}}}catch{}
 function applyWidgetLayout(){const home=$('homePage');for(const key of widgetPrefs.order){const w=widgets.find(x=>x[0]===key),node=home.querySelector(w[1]);node.classList.toggle('widget-disabled',widgetPrefs.hidden.includes(key));home.append(node)}}

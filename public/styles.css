@@ -684,3 +684,147 @@ main{padding-inline:0}
 .import-selection-actions button{width:100%;min-height:44px;padding:8px}
 #importSelectAll{background:var(--soft);border-color:var(--line);color:var(--ink)}
 #importSelectionHint{font-size:.78rem;line-height:1.45}
+
+/* Pay Ledger 6 — an uncluttered, responsive financial workspace. */
+:root{
+ --bg:#f4f5f1;--surface:#fff;--control:#fff;--soft:#f0f3ee;--line:#e0e6df;
+ --radius:19px;--gap:18px;--container:1260px;--shadow:0 2px 14px #183a2908;
+}
+:root[data-theme=dark]{--bg:#111a16;--surface:#1b2721;--control:#202e27;--line:#37483e;--soft:#24352b;--shadow:0 2px 12px #0002}
+:root[data-theme=dark][data-oled=true]{--bg:#000;--surface:#080b09;--control:#101612;--soft:#131a15;--line:#29372d;--shadow:none}
+body{background:var(--bg)}
+main{padding-top:max(22px,env(safe-area-inset-top))}
+h1{font-size:clamp(1.65rem,4vw,2.25rem);letter-spacing:-.045em;font-weight:730}
+h2{font-size:1.1rem;font-weight:700}
+.app-header{gap:12px;margin-bottom:12px}
+.app-header strong{font-size:1.25rem;gap:9px;letter-spacing:-.045em}
+.app-header strong i{width:42px;height:42px;flex-basis:42px;border-radius:13px}
+.header-controls{gap:8px}
+.header-controls .theme-toggle,.header-controls .quick-add{min-height:44px;height:44px;border-radius:12px}
+.header-controls .quick-add{padding-inline:15px}
+.utility-row{margin:0 0 20px;gap:8px;justify-content:flex-end}
+.utility-row button{min-height:44px;padding:8px 13px;font-weight:600;font-size:.83rem}
+.utility-row #action0{max-width:none;font-size:.83rem}
+.utility-row .alerts-launch span{min-width:22px;height:22px;font-size:.72rem}
+.appnav{border-radius:16px;padding:5px;gap:4px;box-shadow:none;background:var(--surface);margin-bottom:15px}
+.appnav button{border-radius:11px;height:48px;font-weight:600}
+.appnav button[aria-current=page],.appnav button[aria-current=page]:hover{background:var(--soft);color:var(--link);box-shadow:inset 0 0 0 1px var(--line)}
+.appnav button[aria-current=page] .nav-icon{font-weight:800}
+.overview-head{align-items:center;gap:12px}
+.overview-head p{font-size:.83rem}
+.period{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:3px;grid-template-columns:44px minmax(0,1fr) 44px;gap:3px}
+.period>button{height:44px;min-height:44px;border-color:transparent;background:transparent;border-radius:10px}
+.period>button:hover:not(:disabled){background:var(--soft)}
+.period .period-value{font-size:.89rem}
+.balance-hero{padding:23px;gap:20px;border-radius:23px;box-shadow:0 10px 25px #183a291a;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:stretch}
+.hero-balance,.hero-detail,.hero-currencies{display:grid;min-width:0;align-content:start;gap:9px;grid-column:auto}
+.hero-balance{align-content:center}
+.hero-balance .hero-top{align-items:flex-start;gap:7px}
+.hero-balance .hero-label{font-size:.87rem;font-weight:600}
+.hero-balance .balance-note{font-size:.74rem}
+#balanceTotal{font-size:clamp(2.15rem,6.5vw,3.3rem);font-weight:730;line-height:1.15;letter-spacing:-.05em}
+.hero-detail{background:#ffffff0c;border:1px solid #ffffff24;border-radius:16px;padding:15px;align-content:center}
+.hero-detail .hero-spending{background:none;border:0;padding:0;gap:8px;grid-column:auto}
+.hero-detail #total{font-size:clamp(1.5rem,4vw,2.1rem);font-weight:710}
+.hero-detail #limits,.hero-detail #budgetAlert,.hero-detail #budgetMeter{grid-column:auto}
+.hero-detail #limits{font-size:.79rem;font-weight:500}
+.hero-detail #budgetMeter{height:6px}
+.hero-period{font-size:.72rem;color:var(--hero-muted)}
+.hero-currencies{grid-column:1/-1;gap:7px;border-top:1px solid #ffffff26;padding-top:13px}
+.hero-currencies .currency-caption{margin:0;font-size:.75rem}
+.hero-currencies .currency-panel{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;grid-column:auto}
+.currency-card{min-height:54px;align-items:center;text-align:center;padding:8px 5px;border-radius:10px;gap:3px}
+.currency-card strong{font-size:clamp(.79rem,2.65vw,1.05rem)}
+.currency-card small{font-size:.72rem}
+.quick-actions{gap:9px}
+.quick-actions button{min-height:80px;border-radius:15px;background:var(--surface);box-shadow:none;gap:6px;flex-direction:column}
+.quick-actions b{font-size:1.35rem;border-radius:10px;width:35px;height:35px}
+.quick-actions span{font-size:.77rem}
+.summary-panel{padding:17px;gap:11px;border-radius:var(--radius)}
+.summary-panel .quickstats{gap:7px}
+.summary-panel .quickstats>div{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.summary-panel .quickstats strong{font-size:clamp(.97rem,3vw,1.27rem)}
+.summary-panel .summary-add{min-height:44px}
+#banks{gap:9px}
+.home-wallet{background:var(--surface);border-radius:14px;min-height:100px;gap:7px}
+.wallet-title strong{font-weight:650}
+.wallet-mark{border-radius:9px}
+.entry{padding:14px 0;gap:10px}
+.entry span{overflow-wrap:anywhere}
+.dateheader{border-radius:8px}
+.activity .searchline input{background:var(--soft);border-color:var(--line)}
+.project-link{display:grid;grid-template-columns:42px minmax(0,1fr) 20px;align-items:center;gap:12px;text-decoration:none;padding:12px;border:1px solid var(--line);border-radius:13px;color:var(--ink);min-height:62px}
+.project-link:hover{background:var(--soft)}
+.project-link>span:nth-child(2){display:grid;gap:3px}
+.project-link small{font-weight:400;line-height:1.35}
+.project-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#f3dfe9;color:#963862;font-size:1.3rem;font-weight:750}
+.project-mark.comic-mark{background:#e5e3fa;color:#4c4789;font-style:italic}
+.project-arrow{color:var(--link);text-align:center}
+.dialog-body{scroll-padding-block:12px}
+@media(min-width:850px){
+ .home-page{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row}
+ .overview-head,.balance-hero,.quick-actions,.summary-panel,.wallet-overview,.activity{grid-column:1/-1}
+ .hero-balance,.hero-detail{grid-column:auto}
+ .hero-currencies{grid-column:1/-1}
+ .home-wallet{grid-template-columns:minmax(0,1fr);align-content:start;justify-items:start;padding:15px}
+ .home-wallet .bank-value,.wallet-monthly{text-align:left}
+ .wallet-monthly{grid-column:auto}
+}
+@media(min-width:1100px){
+ main:not([hidden]),main:not([hidden])~.helpbar{padding-left:210px}
+ .appnav{position:fixed;top:24px;left:max(20px,calc((100vw - 1260px)/2));width:188px;bottom:auto;display:grid;grid-template-columns:minmax(0,1fr);padding:8px;gap:5px;border-radius:18px}
+ .appnav button{justify-content:flex-start;gap:12px;padding:10px 13px;height:49px}
+ .appnav .nav-icon{width:24px;height:24px}
+ .appnav button[aria-current=page]{box-shadow:inset 3px 0 0 var(--accent)}
+ .utility-row{margin-bottom:18px}
+}
+@media(max-width:849px){
+ .balance-hero{grid-template-columns:minmax(0,1fr);gap:12px;padding:18px}
+ .hero-balance,.hero-detail,.hero-currencies{grid-column:1/-1}
+ .hero-detail{padding:12px;gap:7px}
+ .hero-currencies{padding-top:10px}
+ .overview-head{align-items:stretch}
+}
+@media(max-width:680px){
+ :root{--gap:13px;--radius:18px}
+ main,.helpbar{width:calc(100% - 28px)}
+ main{padding-top:max(12px,env(safe-area-inset-top))}
+ .app-header{gap:9px;margin-bottom:11px}
+ .app-header strong{font-size:1.13rem;gap:7px}
+ .app-header strong i{width:38px;height:38px;flex-basis:38px}
+ .header-controls{gap:6px}
+ .header-controls .quick-add{width:44px;height:44px;padding:0}
+ .utility-row{display:flex;gap:6px;margin:0 0 14px}
+ .utility-row button{flex:1 1 0;min-height:44px;padding:6px;font-size:.76rem}
+ .utility-row #action0{font-size:.76rem;padding:6px}
+ .period{width:100%}
+ .balance-hero{padding:17px;gap:12px;border-radius:21px}
+ .hero-balance .hero-label{font-size:.84rem}
+ #balanceTotal{font-size:clamp(2.1rem,8.5vw,3rem)}
+ .hero-detail #total{font-size:1.65rem}
+ .hero-currencies .currency-panel{gap:5px}
+ .currency-card{min-height:51px;padding:7px 4px}
+ .quick-actions{gap:7px}
+ .quick-actions button{min-height:71px;padding:8px 3px}
+ .quick-actions b{height:32px;width:32px}
+ .quick-actions span{font-size:.72rem}
+ .summary-panel{padding:14px}
+ .summary-panel .quickstats>div{min-height:66px;padding:10px}
+ #banks{gap:7px}
+ .home-wallet{min-height:104px;padding:11px 8px}
+ .appnav{position:fixed;left:0;right:0;bottom:0;width:100%;border-radius:17px 17px 0 0;border-width:1px 0 0;padding:6px 10px max(8px,env(safe-area-inset-bottom));gap:3px;box-shadow:0 -3px 20px #183a2910;margin:0}
+ .appnav button{height:54px;min-height:54px;border-radius:12px;padding:5px 2px;font-size:.69rem}
+ .appnav .nav-icon{height:21px;width:21px}
+ main:not([hidden])~.helpbar{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+ .activity{padding:14px}
+ .entry{grid-template-columns:36px minmax(0,1fr) minmax(0,auto);gap:8px}
+ .entry .amount{max-width:108px;font-size:.87rem}
+}
+@media(max-width:350px){
+ main,.helpbar{width:calc(100% - 20px)}
+ .utility-row button,.utility-row #action0{font-size:.69rem;padding:6px 3px}
+ .hero-currencies .currency-panel{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .quick-actions span{font-size:.66rem}
+ .appnav button{font-size:.62rem}
+ .home-wallet .bank-value{font-size:.88rem}
+}
