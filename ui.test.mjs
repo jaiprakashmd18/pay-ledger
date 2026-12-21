@@ -177,6 +177,7 @@ const test = new Function(...Object.keys(ctx), 'return (async()=>{'+src+`
  $('quickImport').click();pdfMode=true;$('importText').value='Date,Amount,Currency,Merchant,Type,Review\\n'+[current+',7.00,GEL,Bulk Test,expense,',current+',7.00,GEL,Bulk Test,expense,',current+',8.00,GEL,Review Test,income,Check transfer',current+',5.00,GEL,Test Import,expense,',current+',oops,GEL,Invalid,expense,'].join('\\n');$('importPreview').click();assert.equal($('importSelected').textContent,'0 selected');$('importSelectAll').click();assert.equal($('importSelected').textContent,'2 selected');assert.deepEqual(importDraft.map(r=>Boolean(r.check?.checked)),[true,false,true,false,false]);$('importClearSelection').click();assert.equal($('importSelected').textContent,'0 selected');assert.equal($('importSave').disabled,true);$('importClose').click()
  edit(db.items[0]);await remove.onclick();assert.equal(db.trash[0].item.s,'Test Import');await $('trashList').querySelector('button').onclick();assert.equal(db.items[0].s,'Test Import');assert.equal(db.trash.length,0)
  $('themeChoice').value='oled';$('themeChoice').onchange();assert.equal(document.documentElement.dataset.oled,'true');$('themeChoice').value='light';$('themeChoice').onchange();
+ assert.equal($('profilePage').querySelector('a[href="https://meeza-comic.vercel.app"]').textContent,'Explore Meeza Comic ↗')
  console.log('DOM tests passed: calendar, search, custom categories, card tags, salary, allowance, appearance and legacy flows')
  })()`)
 await test(...Object.values(ctx))
